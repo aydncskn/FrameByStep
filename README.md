@@ -6,7 +6,7 @@
 
 FrameByStep, ekran görüntüleri ve tıklamalarla adım adım rehber hazırlayan açık kaynaklı bir Windows uygulamasıdır. Paylaştığınız rehber Edge veya Chrome’da çevrimdışı açılır.
 
-[**Windows için indir**](https://github.com/aydncskn/FrameByStep/releases/latest) · [Sürüm notları](docs/releases/v1.2.1.md) · [Geri bildirim](mailto:framebystep.feedback@outlook.com)
+[**Windows için indir**](https://github.com/aydncskn/FrameByStep/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P25S9LVZ7PW) · [Sürüm notları](docs/releases/v1.2.1.md) · [Geri bildirim](mailto:framebystep.feedback@outlook.com)
 
 <p align="center">
   <a href="img/current/html-guide.png"><img src="img/current/html-guide.png" alt="FrameByStep HTML rehberinde adım listesi, Not Defteri’ndeki örnek iş akışı ve gezinme düğmeleri" /></a>
