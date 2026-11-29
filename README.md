@@ -6,10 +6,10 @@
 
 FrameByStep, ekran görüntüleri ve tıklamalarla adım adım rehber hazırlayan açık kaynaklı bir Windows uygulamasıdır. Paylaştığınız rehber Edge veya Chrome’da çevrimdışı açılır.
 
-[**Windows için indir**](https://github.com/aydncskn/openstep/releases/latest) · [Sürüm notları](docs/releases/v1.2.0.md) · [Hata bildir](https://github.com/aydncskn/openstep/issues)
+[**Windows için indir**](https://github.com/aydncskn/FrameByStep/releases/latest) · [Sürüm notları](docs/releases/v1.2.1.md) · [Geri bildirim](mailto:framebystep.feedback@outlook.com)
 
 <p align="center">
-  <a href="img/current/html-guide.png"><img src="img/current/html-guide.png" alt="OpenSteps HTML rehberinde adım listesi, Not Defteri’ndeki örnek iş akışı ve gezinme düğmeleri" /></a>
+  <a href="img/current/html-guide.png"><img src="img/current/html-guide.png" alt="FrameByStep HTML rehberinde adım listesi, Not Defteri’ndeki örnek iş akışı ve gezinme düğmeleri" /></a>
 </p>
 
 [HTML görüntüleyicisini tam boy aç](img/current/html-guide.png)
@@ -25,7 +25,7 @@ FrameByStep, ekran görüntüleri ve tıklamalarla adım adım rehber hazırlaya
 
 ## İndir ve çalıştır
 
-1. [Son sürümün](https://github.com/aydncskn/openstep/releases/latest) **Assets** bölümünden `FrameByStep-v1.2.0-win-x64.exe` dosyasını indirin.
+1. [Son sürümün](https://github.com/aydncskn/FrameByStep/releases/latest) **Assets** bölümünden adı `-win-x64.exe` ile biten FrameByStep dosyasını indirin.
 2. İndirdiğiniz dosyayı çalıştırın. Uygulama taşınabilirdir ve doğrudan EXE dosyasından başlatılır.
 3. ZIP paketini tercih ederseniz çıkarıp içindeki `FrameByStep.exe` dosyasını çalıştırın.
 
@@ -38,7 +38,7 @@ FrameByStep, ekran görüntüleri ve tıklamalarla adım adım rehber hazırlaya
 Kayıt çubuğunda **Yakalama** menüsünden **Etkin Ekran**, **Tüm Masaüstü** veya **Etkin Pencere** seçin. Varsayılan **Etkin Ekran**, tıkladığınız ekranı yakalar. **Kaydı başlat** düğmesine basın ve belgelemek istediğiniz işlemleri yapın.
 
 <p align="center">
-  <a href="img/current/recorder.png"><img src="img/current/recorder.png" alt="OpenSteps kayıt çubuğunda Etkin Pencere modu ve kaydı başlatma düğmesi" /></a>
+  <a href="img/current/recorder.png"><img src="img/current/recorder.png" alt="FrameByStep logosu ve Etkin Pencere modu seçili kayıt çubuğu" /></a>
 </p>
 
 Kayıt sırasında alt çubuk gizlenir. Ekranın üstündeki yüzen kontrol adım sayısını ve **Kaydı Durdur** düğmesini gösterir. FrameByStep sol, sağ ve çift tıklamaları ekran görüntüsü, tıklama işareti ve uygulamanın sağladığı arayüz bilgileriyle kaydeder. FrameByStep’in kendi arayüzüne, görev çubuğuna ve sistem tepsisine yapılan tıklamalar filtrelenir.
@@ -48,7 +48,7 @@ Kayıt sırasında alt çubuk gizlenir. Ekranın üstündeki yüzen kontrol adı
 **Kaydı Durdur** düğmesi HTML kaydetme penceresini açar. Bu pencereyi iptal etseniz de oturum bilgisayarınızda kalır. Önceki oturumu düzenlemek için kayıt çubuğundaki **Kayıtlı rehberler** düğmesini kullanın. Açık rehbere kayıt eklemek için düzenleyicide **Daha fazla adım kaydet** düğmesine basın.
 
 <p align="center">
-  <a href="img/current/editor.png"><img src="img/current/editor.png" alt="OpenSteps rehber düzenleyicisinde adım başlıkları, açıklamalar, ekran görüntüleri ve Rehberi dışa aktar düğmesi" /></a>
+  <a href="img/current/editor.png"><img src="img/current/editor.png" alt="FrameByStep rehber düzenleyicisinde adım başlıkları, Not Defteri ekran görüntüsü ve Rehberi dışa aktar düğmesi" /></a>
 </p>
 
 Düzenleyicide şunları yapabilirsiniz:
@@ -94,6 +94,14 @@ Yazı yazma eylemi algılanır, ancak yazılan karakterler saklanmaz. `Enter`, `
 - Etkin pencerenin sınırları, tam ekran uygulamalar ve korumalı içerik ekran yakalamayı etkileyebilir.
 - Masaüstü uygulamasının mevcut dışa aktarma akışı tek dosyalık HTML üretir.
 
+## Geri bildirim
+
+Hata veya önerilerinizi uygulamada **Ayarlar → Geri bildirim** üzerinden iletebilir ya da [framebystep.feedback@outlook.com](mailto:framebystep.feedback@outlook.com) adresine yazabilirsiniz.
+
+<p align="center">
+  <a href="img/current/settings.png"><img src="img/current/settings.png" alt="FrameByStep Ayarlar penceresinde Türkçe dil seçeneği ve geri bildirim adresi" /></a>
+</p>
+
 ## Kaynaktan derleme
 
 Windows üzerinde [global.json](global.json) dosyasında belirtilen **.NET 10 SDK** sürümü gereklidir. Proje C# ve WPF ile geliştirilir.
@@ -113,6 +121,6 @@ Depoda `OpenSteps.App` masaüstü arayüzünü, `OpenSteps.Capture` Windows yaka
 
 ## Projenin kökeni ve lisans
 
-FrameByStep, daha önce OpenSteps adıyla yayımlandı. Bu depo, [ebanez8/openstep](https://github.com/ebanez8/openstep) projesinden çatallanmıştır. Tek dosyalık etkileşimli HTML rehberi, Türkçe görüntüleyici kontrolleri ve yüzen kayıt kontrolü bu çatalda geliştirilmiştir. Örnek ekran görüntüleri önceki OpenSteps v1.1.1 sürümünden alınmıştır.
+FrameByStep, [ebanez8/openstep](https://github.com/ebanez8/openstep) projesinden çatallanarak başladı. Daha önce OpenSteps adıyla yayımlanan proje bugün FrameByStep adıyla bağımsız olarak geliştiriliyor. Tek dosyalık etkileşimli HTML rehberi, Türkçe görüntüleyici kontrolleri ve yüzen kayıt kontrolü bu proje kapsamında geliştirildi.
 
 MIT lisansı ile dağıtılır. Kaynak projenin ve katkı sahiplerinin lisans bildirimi [LICENSE](LICENSE) dosyasında korunur.

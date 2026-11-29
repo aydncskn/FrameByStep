@@ -139,7 +139,7 @@
                         PreviewMouseLeftButtonDown="MoveControl_MouseLeftButtonDown"
                         Style="{StaticResource PillIconButton}"
                         Cursor="SizeAll" />
-                <Image Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}"
+                <Image Source="{StaticResource FrameByStepLogo}"
                        Width="18" Height="18" Margin="4,0,2,0" VerticalAlignment="Center" />
                 <TextBlock Text="FrameByStep"
                            Foreground="{StaticResource TextPrimaryBrush}"
