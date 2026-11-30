@@ -9,9 +9,14 @@ public sealed class CaptureTargetResolver
             return Skip("SkippedOpenSteps", immediateTarget.SkipReason ?? "Skipped FrameByStep UI click");
         }
 
+        if (immediateTarget.Classification == ClickClassification.NotificationArea)
+        {
+            return Skip("SkippedNotificationArea", immediateTarget.SkipReason ?? "Skipped notification area click");
+        }
+
         if (immediateTarget.Classification == ClickClassification.TaskbarOrShell)
         {
-            return Skip("SkippedTaskbar", immediateTarget.SkipReason ?? "Skipped taskbar/shell click");
+            return new CaptureTargetResolution { ShouldRecord = true, ResolutionSource = "Taskbar" };
         }
 
         if (immediateTarget.Classification == ClickClassification.RecordableAppWindow
@@ -38,12 +43,7 @@ public sealed class CaptureTargetResolver
             };
         }
 
-        if (foregroundAfterDelay?.Classification == ClickClassification.OpenStepsWindow)
-        {
-            return Skip("ForegroundAfterDelay", "Foreground remained FrameByStep after activation delay");
-        }
-
-        return Skip("Unknown", "No safe capture target could be resolved");
+        return new CaptureTargetResolution { ShouldRecord = true, ResolutionSource = "ScreenPoint" };
     }
 
     private static CaptureTargetResolution Skip(string source, string reason)

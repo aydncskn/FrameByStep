@@ -6,6 +6,12 @@ namespace OpenSteps.Capture;
 
 public sealed class ClickTargetClassifier
 {
+    private static readonly HashSet<string> NotificationAreaClassNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "TrayNotifyWnd", "ClockButton", "TrayClockWClass", "NotifyIconOverflowWindow",
+        "TopLevelWindowForOverflowXamlIsland"
+    };
+
     private static readonly HashSet<string> TaskbarClassNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "Shell_TrayWnd",
@@ -41,6 +47,8 @@ public sealed class ClickTargetClassifier
     {
         var hit = NativeMethods.WindowFromPoint(new NativeMethods.POINT { X = x, Y = y });
         var root = hit == IntPtr.Zero ? IntPtr.Zero : NativeMethods.GetAncestor(hit, NativeMethods.GA_ROOT);
+        var taskbar = FindTaskbarAtPoint(x, y);
+        var tray = taskbar == IntPtr.Zero ? IntPtr.Zero : NativeMethods.FindWindowEx(taskbar, IntPtr.Zero, "TrayNotifyWnd", null);
         return CreateInfo(
             x,
             y,
@@ -51,7 +59,8 @@ public sealed class ClickTargetClassifier
             GetProcessName(root),
             openStepsWindowHandles,
             GetAncestorClassNames(hit),
-            IsPointInTaskbarBounds(x, y));
+            taskbar != IntPtr.Zero,
+            ContainsPoint(tray, x, y));
     }
 
     public ClickTargetInfo ClassifyWindow(IntPtr hwnd, IReadOnlySet<IntPtr> openStepsWindowHandles)
@@ -75,7 +84,8 @@ public sealed class ClickTargetClassifier
         string? processName,
         IReadOnlySet<IntPtr> openStepsWindowHandles,
         IReadOnlyList<string>? ancestorClassNames = null,
-        bool pointInTaskbarBounds = false)
+        bool pointInTaskbarBounds = false,
+        bool pointInNotificationArea = false)
     {
         ancestorClassNames ??= [];
         var info = new ClickTargetInfo
@@ -98,10 +108,18 @@ public sealed class ClickTargetClassifier
             return info;
         }
 
+        if (pointInNotificationArea || NotificationAreaClassNames.Contains(hitClassName ?? string.Empty)
+            || NotificationAreaClassNames.Contains(rootClassName ?? string.Empty)
+            || ancestorClassNames.Any(NotificationAreaClassNames.Contains))
+        {
+            info.Classification = ClickClassification.NotificationArea;
+            info.SkipReason = "Skipped notification area click";
+            return info;
+        }
+
         if (pointInTaskbarBounds || IsTaskbarOrShell(hitClassName, rootClassName, processName, ancestorClassNames))
         {
             info.Classification = ClickClassification.TaskbarOrShell;
-            info.SkipReason = "Skipped taskbar/shell click";
             return info;
         }
 
@@ -158,23 +176,15 @@ public sealed class ClickTargetClassifier
         return classNames;
     }
 
-    private static bool IsPointInTaskbarBounds(int x, int y)
+    private static IntPtr FindTaskbarAtPoint(int x, int y)
     {
-        foreach (var hwnd in EnumerateTaskbarWindows())
-        {
-            if (!NativeMethods.GetWindowRect(hwnd, out var rect))
-            {
-                continue;
-            }
+        return EnumerateTaskbarWindows().FirstOrDefault(hwnd => ContainsPoint(hwnd, x, y));
+    }
 
-            var bounds = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
-            if (bounds.Width > 0 && bounds.Height > 0 && bounds.Contains(x, y))
-            {
-                return true;
-            }
-        }
-
-        return false;
+    private static bool ContainsPoint(IntPtr hwnd, int x, int y)
+    {
+        return hwnd != IntPtr.Zero && NativeMethods.GetWindowRect(hwnd, out var rect)
+            && Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom).Contains(x, y);
     }
 
     private static IEnumerable<IntPtr> EnumerateTaskbarWindows()

@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="OpenSteps.Tests" />
     <ProjectReference Include="..\OpenSteps.Core\OpenSteps.Core.csproj" />
   </ItemGroup>
 

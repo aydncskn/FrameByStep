@@ -17,8 +17,6 @@ namespace OpenSteps.App;
 
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
-    private const int ActivationSettleDelayMs = 150;
-
     private readonly ActiveWindowService _activeWindowService = new();
     private readonly ClickTargetClassifier _clickTargetClassifier = new();
     private readonly CaptureTargetResolver _captureTargetResolver = new();
@@ -32,18 +30,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private readonly SessionStore _sessionStore = new();
     private readonly ISettingsService _settingsService;
     private readonly SemaphoreSlim _settingsLock = new(1, 1);
-    private readonly SemaphoreSlim _captureLock = new(1, 1);
     private readonly SemaphoreSlim _saveLock = new(1, 1);
     private readonly SemaphoreSlim _screenshotLock = new(1, 1);
     private readonly RecordingWorkTracker _recordingWork = new();
     private RecordingIslandWindow? _recordingIsland;
-    private readonly DispatcherTimer _typingTimer;
+    private Task _recordingTail = Task.CompletedTask;
     private readonly DispatcherTimer _recordingStatusTimer;
 
     private RecordingSession _session = new();
     private GlobalMouseHook? _mouseHook;
     private GlobalKeyboardHook? _keyboardHook;
-    private RecordedStep? _pendingTypingStep;
     private RecordedStep? _screenshotCaptureTargetStep;
     private SessionEditorWindow? _editorWindow;
     private SessionPickerWindow? _sessionPickerWindow;
@@ -51,7 +47,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private WinForms.ToolStripMenuItem? _trayStopItem;
     private WinForms.ToolStripMenuItem? _trayPauseItem;
     private WinForms.ToolStripMenuItem? _trayShowItem;
-    private int _pendingTypingKeyCount;
     private bool _isRecording;
     private bool _isPaused;
     private bool _hasSavedStoppedSession;
@@ -69,8 +64,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeComponent();
         DataContext = this;
         Loaded += (_, _) => PositionControllerBottomCenter();
-        _typingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(850) };
-        _typingTimer.Tick += async (_, _) => await _recordingWork.TrackAsync(FinalizePendingTypingAsync);
         _recordingStatusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _recordingStatusTimer.Tick += (_, _) =>
         {
@@ -209,6 +202,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void PauseRecording_Click(object sender, RoutedEventArgs e)
     {
+        _mouseHook?.FlushPendingLeftClick();
         _isPaused = !_isPaused;
         RefreshRecordingStatus();
     }
@@ -226,7 +220,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         var point = GetTestCapturePoint();
-        await CaptureStepAsync(point.X, point.Y);
+        var target = _clickTargetClassifier.ClassifyPoint(point.X, point.Y, GetOpenStepsWindowHandles());
+        using var frame = CapturePointerFrame(target, target.RootHwnd, requirePointInWindow: true, out var error);
+        var snapshot = new PointerSnapshot(target, frame, error);
+        await CaptureStepAsync(snapshot, new ClickCapturedEventArgs(snapshot));
         ShowSessionEditor();
     }
 
@@ -248,6 +245,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _hasSavedStoppedSession = false;
 
         StopHooks();
+        _recordingTail = Task.CompletedTask;
         _isRecording = true;
         _isPaused = false;
 
@@ -257,7 +255,29 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _recordingStatusTimer.Start();
             RefreshRecordingStatus();
 
-            _mouseHook = new GlobalMouseHook(ShouldIgnoreClick);
+            var startPoint = PointToScreen(new System.Windows.Point(ActualWidth / 2, ActualHeight / 2));
+            Hide();
+            if (_screenshotCaptureTargetStep is null)
+            {
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+                var foreground = _activeWindowService.GetForegroundWindowHandle();
+                if (NativeMethodsForApp.IsCurrentProcessWindow(foreground))
+                {
+                    foreground = IntPtr.Zero;
+                }
+
+                var x = (int)startPoint.X;
+                var y = (int)startPoint.Y;
+                var target = new ClickTargetInfo { X = x, Y = y, RootHwnd = foreground };
+                var frame = CapturePointerFrame(target, foreground, requirePointInWindow: false, out var error);
+                QueueRecordingWork(async () =>
+                {
+                    using var initialFrame = frame;
+                    await CaptureStepAsync(new PointerSnapshot(target, initialFrame, error), null);
+                });
+            }
+
+            _mouseHook = new GlobalMouseHook(CapturePointerSnapshot);
             _mouseHook.ClickCaptured += MouseHook_ClickCaptured;
             _mouseHook.Start();
 
@@ -266,7 +286,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _keyboardHook.Start();
 
             ShowRecordingTray();
-            Hide();
             _recordingIsland = new RecordingIslandWindow(StopRecordingAsync);
             _recordingIsland.UpdateStatus(Steps.Count, _isPaused);
             _recordingIsland.Show();
@@ -285,23 +304,75 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        await Task.CompletedTask;
     }
 
-    private bool ShouldIgnoreClick(int x, int y)
+    private PointerSnapshot? CapturePointerSnapshot(int x, int y)
     {
+        if (!_isRecording || _isPaused)
+        {
+            return null;
+        }
+
         var hit = NativeMethodsForApp.WindowFromPoint(new NativeMethodsForApp.NativePoint { X = x, Y = y });
-        return NativeMethodsForApp.IsCurrentProcessWindow(hit);
+        if (NativeMethodsForApp.IsCurrentProcessWindow(hit))
+        {
+            return null;
+        }
+
+        var target = _clickTargetClassifier.ClassifyPoint(x, y, GetOpenStepsWindowHandles());
+        var resolution = _captureTargetResolver.Resolve(target, null);
+        if (!resolution.ShouldRecord)
+        {
+            return null;
+        }
+
+        var frame = CapturePointerFrame(target, resolution.TargetHwnd, requirePointInWindow: true, out var error);
+        return new PointerSnapshot(target, frame, error);
+    }
+
+    private ScreenshotService.Frame? CapturePointerFrame(ClickTargetInfo target, IntPtr window, bool requirePointInWindow, out string? error)
+    {
+        try
+        {
+            error = null;
+            return _screenshotService.CaptureVisibleFrame(target.X, target.Y, ScreenshotMode, window, requirePointInWindow);
+        }
+        catch (Exception ex)
+        {
+            error = $"Screenshot failed: {ex.Message}";
+            return null;
+        }
+    }
+
+    private void QueueRecordingWork(Func<Task> operation)
+    {
+        var preceding = _recordingTail;
+        _recordingTail = _recordingWork.TrackAsync(async () =>
+        {
+            await Dispatcher.Yield();
+            await preceding;
+            await operation();
+        });
     }
 
     private void MouseHook_ClickCaptured(object? sender, ClickCapturedEventArgs e)
     {
-        if (!_isRecording || _isPaused)
+        QueueRecordingWork(async () =>
         {
-            return;
-        }
+            using var frame = e.Snapshot.Frame;
+            if (!_isRecording && !_recordingWork.IsStopping)
+            {
+                return;
+            }
 
-        Dispatcher.BeginInvoke(async () => await _recordingWork.TrackAsync(() => HandleCapturedClickAsync(e.X, e.Y, e.ActionType, e.MouseButton, e.ClickCount, e.DoubleClickDetectionReason)));
+            if (_screenshotCaptureTargetStep is { } targetStep)
+            {
+                await CaptureScreenshotForExistingStepAsync(targetStep, e.Snapshot);
+                return;
+            }
+
+            await CaptureStepAsync(e.Snapshot, e);
+        });
     }
 
     private void KeyboardHook_KeyboardInputCaptured(object? sender, KeyboardInputEventArgs e)
@@ -311,202 +382,112 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        Dispatcher.BeginInvoke(async () => await _recordingWork.TrackAsync(() => HandleKeyboardInputAsync(e)));
+        _mouseHook?.FlushPendingLeftClick();
+        QueueRecordingWork(async () =>
+        {
+            if (!_isRecording && !_recordingWork.IsStopping)
+            {
+                return;
+            }
+
+            var actionType = e.Kind == KeyboardInputKind.Shortcut ? StepActionType.Shortcut : StepActionType.SpecialKey;
+            var step = CreateKeyboardActionStep(actionType, e.KeyName, e.ShortcutName);
+            AppendRecordedStep(step);
+            await RefreshKeyboardActionScreenshotAsync(step);
+        });
     }
 
-    private async Task HandleCapturedClickAsync(
-        int x,
-        int y,
-        StepActionType actionType,
-        string mouseButton,
-        int clickCount,
-        string? doubleClickDetectionReason)
+    private async Task CaptureStepAsync(PointerSnapshot snapshot, ClickCapturedEventArgs? click)
     {
-        if ((!_isRecording && !_recordingWork.IsStopping) || _isPaused)
+        EnsureSession();
+        var target = snapshot.Target;
+        var step = new RecordedStep
         {
-            return;
-        }
+            Index = Steps.Count + 1,
+            ActionType = click?.ActionType ?? StepActionType.RecordingStart,
+            MouseButton = click?.MouseButton,
+            ClickCount = click?.ClickCount ?? 0,
+            DoubleClickDetectionReason = click?.DoubleClickDetectionReason,
+            ClickX = target.X,
+            ClickY = target.Y,
+            VirtualScreenBounds = GetVirtualScreenBounds(),
+            ProcessDpiAwareness = _dpiAwarenessService.GetCurrentThreadAwareness()
+        };
 
-        var openStepsHandles = GetOpenStepsWindowHandles();
-        var immediateTarget = _clickTargetClassifier.ClassifyPoint(x, y, openStepsHandles);
-
-        if (immediateTarget.Classification is ClickClassification.OpenStepsWindow or ClickClassification.TaskbarOrShell)
-        {
-            return;
-        }
-
-        await Task.Delay(ActivationSettleDelayMs);
-        if (_isPaused)
-        {
-            return;
-        }
-
-        openStepsHandles = GetOpenStepsWindowHandles();
-        var foregroundAfterDelay = _activeWindowService.GetForegroundWindowHandle();
-        var foregroundTarget = _clickTargetClassifier.ClassifyWindow(foregroundAfterDelay, openStepsHandles);
-        var resolution = _captureTargetResolver.Resolve(immediateTarget, foregroundTarget);
-        if (!resolution.ShouldRecord)
-        {
-            return;
-        }
-
-        if (_screenshotCaptureTargetStep is { } targetStep)
-        {
-            await CaptureScreenshotForExistingStepAsync(targetStep, x, y, resolution);
-            return;
-        }
-
-        await CaptureStepAsync(x, y, resolution, actionType, mouseButton, clickCount, doubleClickDetectionReason);
+        await ApplyPointerMetadataAsync(step, target, includeElement: click is not null);
+        var title = _titleGenerator.GenerateWithReason(step);
+        step.GeneratedTitle = title.Title;
+        step.GeneratedTitleReason = title.Reason;
+        step.UserTitle = step.GeneratedTitle;
+        await SavePointerScreenshotAsync(step, snapshot, $"step-{step.Index:000}.png", drawHighlight: click is not null);
+        AppendRecordedStep(step);
     }
 
-    private async Task CaptureStepAsync(
-        int x,
-        int y,
-        CaptureTargetResolution? resolution = null,
-        StepActionType actionType = StepActionType.Click,
-        string mouseButton = "Left",
-        int clickCount = 1,
-        string? doubleClickDetectionReason = null)
+    private async Task ApplyPointerMetadataAsync(RecordedStep step, ClickTargetInfo target, bool includeElement)
     {
-        if (!await _captureLock.WaitAsync(0))
+        try
+        {
+            if (target.RootHwnd != IntPtr.Zero)
+            {
+                ApplyActiveWindowMetadata(step, target.RootHwnd, target.X, target.Y);
+            }
+        }
+        catch (Exception ex)
+        {
+            step.CaptureError = AppendError(step.CaptureError, $"Window metadata failed: {ex.Message}");
+        }
+
+        if (!includeElement)
         {
             return;
         }
 
         try
         {
-            EnsureSession();
-            var step = new RecordedStep
-            {
-                Index = Steps.Count + 1,
-                ActionType = actionType,
-                MouseButton = mouseButton,
-                ClickCount = clickCount,
-                DoubleClickDetectionReason = doubleClickDetectionReason,
-                ClickX = x,
-                ClickY = y,
-                VirtualScreenBounds = GetVirtualScreenBounds(),
-                ProcessDpiAwareness = _dpiAwarenessService.GetCurrentThreadAwareness()
-            };
+            var element = await Task.Run(() => _uiAutomationService.GetElementAt(target.X, target.Y));
+            step.UiAutomationSucceeded = element.Quality != UiAutomationQuality.UiAutomationFailed;
+            step.UiAutomationQuality = element.Quality;
+            step.UsefulElementFound = element.UsefulElementFound;
+            step.RawElementDebug = element.RawElementDebug;
+            step.ParentChainDebug = element.ParentChainDebug;
+            step.CandidateElementsDebug = element.CandidateElementsDebug;
+            step.ElementName = element.Name;
+            step.AutomationId = element.AutomationId;
+            step.ControlType = element.ControlType;
+            step.ClassName = element.ClassName;
+            step.ElementBounds = element.Bounds;
+            step.ParentElementName = element.ParentName;
+            step.InputTargetName = element.IsEditable && element.UsefulElementFound ? element.Name : null;
+            step.InputTargetControlType = element.ControlType;
+            step.IsSensitiveInput = element.IsPassword;
+        }
+        catch (Exception ex)
+        {
+            step.CaptureError = AppendError(step.CaptureError, $"UI Automation failed: {ex.Message}");
+        }
+    }
 
-            try
+    private async Task SavePointerScreenshotAsync(RecordedStep step, PointerSnapshot snapshot, string fileName, bool drawHighlight)
+    {
+        try
+        {
+            if (snapshot.Frame is { } frame)
             {
-                ApplyActiveWindowMetadata(step, resolution?.TargetHwnd ?? IntPtr.Zero, x, y);
-            }
-            catch (Exception ex)
-            {
-                step.CaptureError = AppendError(step.CaptureError, $"Window metadata failed: {ex.Message}");
-            }
-
-            try
-            {
-                var element = await Task.Run(() => _uiAutomationService.GetElementAt(x, y));
-                step.UiAutomationSucceeded = element.Quality != UiAutomationQuality.UiAutomationFailed;
-                step.UiAutomationQuality = element.Quality;
-                step.UsefulElementFound = element.UsefulElementFound;
-                step.RawElementDebug = element.RawElementDebug;
-                step.ParentChainDebug = element.ParentChainDebug;
-                step.CandidateElementsDebug = element.CandidateElementsDebug;
-                if (element is not null)
-                {
-                    step.ElementName = element.Name;
-                    step.AutomationId = element.AutomationId;
-                    step.ControlType = element.ControlType;
-                    step.ClassName = element.ClassName;
-                    step.ElementBounds = element.Bounds;
-                step.ParentElementName = element.ParentName;
-                    step.InputTargetName = element.IsEditable && element.UsefulElementFound ? element.Name : null;
-                    step.InputTargetControlType = element.ControlType;
-                    step.IsSensitiveInput = element.IsPassword;
-                }
-            }
-            catch (Exception ex)
-            {
-                step.CaptureError = AppendError(step.CaptureError, $"UI Automation failed: {ex.Message}");
-            }
-
-            var title = _titleGenerator.GenerateWithReason(step);
-            step.GeneratedTitle = title.Title;
-            step.GeneratedTitleReason = title.Reason;
-            step.UserTitle = step.GeneratedTitle;
-
-            try
-            {
-                var screenshot = await CaptureWithoutIslandAsync(() => _screenshotService.CaptureAsync(GetSessionImagesDirectory(), step.Index, x, y, ScreenshotMode, resolution?.TargetHwnd ?? IntPtr.Zero));
+                var directory = GetSessionImagesDirectory();
+                var screenshot = await Task.Run(() => _screenshotService.SaveFrame(frame, directory, fileName, drawHighlight));
                 ApplyScreenshotResult(step, screenshot);
                 step.ScreenshotCaptured = true;
-            }
-            catch (Exception ex)
-            {
-                step.ScreenshotCaptured = false;
-                step.CaptureError = AppendError(step.CaptureError, $"Screenshot failed: {ex.Message}");
+                return;
             }
 
-            AppendRecordedStep(step);
+            step.CaptureError = AppendError(step.CaptureError, snapshot.Error ?? "Screenshot could not be captured.");
         }
-        finally
+        catch (Exception ex)
         {
-            _captureLock.Release();
-        }
-    }
-
-    private async Task HandleKeyboardInputAsync(KeyboardInputEventArgs input)
-    {
-        if ((!_isRecording && !_recordingWork.IsStopping) || _isPaused || ShouldIgnoreKeyboard())
-        {
-            return;
+            step.CaptureError = AppendError(step.CaptureError, $"Screenshot failed: {ex.Message}");
         }
 
-        if (input.Kind == KeyboardInputKind.Text)
-        {
-            AddTextKeyToPendingStep();
-            return;
-        }
-
-        await FinalizePendingTypingAsync();
-        var actionType = input.Kind == KeyboardInputKind.Shortcut ? StepActionType.Shortcut : StepActionType.SpecialKey;
-        var step = CreateKeyboardActionStep(actionType, input.KeyName, input.ShortcutName);
-        AppendRecordedStep(step);
-        await RefreshKeyboardActionScreenshotAsync(step);
-    }
-
-    private void AddTextKeyToPendingStep()
-    {
-        var isNewTypingRun = _pendingTypingStep is null;
-        var step = _pendingTypingStep ?? CreateOrUpdateTextEntryStep();
-        _pendingTypingStep = step;
-        if (isNewTypingRun)
-        {
-            _pendingTypingKeyCount = step.KeyCount ?? 0;
-        }
-
-        _pendingTypingKeyCount++;
-        step.KeyboardInputDetected = true;
-        step.TypedCharactersStored = false;
-        step.KeyCount = step.IsSensitiveInput ? null : _pendingTypingKeyCount;
-
-        var title = _titleGenerator.GenerateWithReason(step);
-        step.GeneratedTitle = title.Title;
-        step.GeneratedTitleReason = title.Reason;
-        step.UserTitle = step.GeneratedTitle;
-
-        RefreshStepViews();
-        _typingTimer.Stop();
-        _typingTimer.Start();
-    }
-
-    private RecordedStep CreateOrUpdateTextEntryStep()
-    {
-        var previous = Steps.LastOrDefault();
-        if (previous is not null && previous.ActionType == StepActionType.TextEntry)
-        {
-            ApplyFocusedInputTarget(previous);
-            return previous;
-        }
-
-        var step = CreateKeyboardActionStep(StepActionType.TextEntry, null, null);
-        AppendRecordedStep(step);
-        return step;
+        step.ScreenshotCaptured = false;
     }
 
     private void ApplyFocusedInputTarget(RecordedStep step)
@@ -550,7 +531,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Index = Steps.Count + 1,
             ActionType = actionType,
             KeyboardInputDetected = true,
-            KeyCount = actionType == StepActionType.TextEntry ? 0 : 1,
+            KeyCount = 1,
             SpecialKeyName = specialKeyName,
             ShortcutName = shortcutName,
             TypedCharactersStored = false,
@@ -568,11 +549,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             InputTargetControlType = previous?.InputTargetControlType,
             IsSensitiveInput = previous?.IsSensitiveInput == true
         };
-
-        if (actionType == StepActionType.TextEntry)
-        {
-            ApplyFocusedInputTarget(step);
-        }
 
         try
         {
@@ -632,19 +608,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private async Task FinalizePendingTypingAsync()
-    {
-        _typingTimer.Stop();
-        if (_pendingTypingStep is { } step)
-        {
-            await RefreshStepScreenshotAsync(step, "text", drawHighlight: false);
-        }
-
-        _pendingTypingStep = null;
-        _pendingTypingKeyCount = 0;
-        RefreshStepViews();
-    }
-
     private async Task StopRecordingAsync()
     {
         if (!_isRecording || !_recordingWork.TryBeginStop())
@@ -653,21 +616,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         var wasCapturingExistingStep = _screenshotCaptureTargetStep is not null;
-        // Stop flushes the hook's pending single click before accepting no more input.
+        _mouseHook?.FlushPendingLeftClick();
         StopHooks();
         _isRecording = false;
         _isPaused = false;
-        _typingTimer.Stop();
         _recordingStatusTimer.Stop();
         HideRecordingTray();
         _recordingIsland?.Hide();
         try
         {
-            // Let already accepted hook callbacks register their asynchronous work.
-            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
             await _recordingWork.DrainAsync();
-            await FinalizePendingTypingAsync();
-            await RemoveTrailingStopNoiseStepAsync();
             await SaveSessionAsync(showMessage: false);
             _hasSavedStoppedSession = true;
             CloseRecordingIsland();
@@ -692,6 +650,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             CloseRecordingIsland();
             RefreshRecordingStatus();
+            _recordingTail = Task.CompletedTask;
             _recordingWork.CompleteStop();
         }
     }
@@ -820,9 +779,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _isRecording = false;
             _isPaused = false;
             _recordingStatusTimer.Stop();
-            _typingTimer.Stop();
-            _pendingTypingStep = null;
-            _pendingTypingKeyCount = 0;
             ResetSession();
             RefreshRecordingStatus();
         }
@@ -1149,7 +1105,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private async Task CaptureScreenshotForExistingStepAsync(RecordedStep step, int x, int y, CaptureTargetResolution resolution)
+    private async Task CaptureScreenshotForExistingStepAsync(RecordedStep step, PointerSnapshot snapshot)
     {
         try
         {
@@ -1161,46 +1117,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             HideRecordingTray();
             CloseRecordingIsland();
 
-            step.ClickX = x;
-            step.ClickY = y;
+            step.ClickX = snapshot.Target.X;
+            step.ClickY = snapshot.Target.Y;
             step.VirtualScreenBounds = GetVirtualScreenBounds();
             step.ProcessDpiAwareness = _dpiAwarenessService.GetCurrentThreadAwareness();
-
-            try
-            {
-                ApplyActiveWindowMetadata(step, resolution.TargetHwnd, x, y);
-            }
-            catch (Exception ex)
-            {
-                step.CaptureError = AppendError(step.CaptureError, $"Window metadata failed: {ex.Message}");
-            }
-
-            try
-            {
-                var element = await Task.Run(() => _uiAutomationService.GetElementAt(x, y));
-                step.UiAutomationSucceeded = element.Quality != UiAutomationQuality.UiAutomationFailed;
-                step.UiAutomationQuality = element.Quality;
-                step.UsefulElementFound = element.UsefulElementFound;
-                step.RawElementDebug = element.RawElementDebug;
-                step.ParentChainDebug = element.ParentChainDebug;
-                step.CandidateElementsDebug = element.CandidateElementsDebug;
-                if (element is not null)
-                {
-                    step.ElementName = element.Name;
-                    step.AutomationId = element.AutomationId;
-                    step.ControlType = element.ControlType;
-                    step.ClassName = element.ClassName;
-                    step.ElementBounds = element.Bounds;
-                    step.ParentElementName = element.ParentName;
-                    step.InputTargetName = element.IsEditable && element.UsefulElementFound ? element.Name : null;
-                    step.InputTargetControlType = element.ControlType;
-                    step.IsSensitiveInput = element.IsPassword;
-                }
-            }
-            catch (Exception ex)
-            {
-                step.CaptureError = AppendError(step.CaptureError, $"UI Automation failed: {ex.Message}");
-            }
+            await ApplyPointerMetadataAsync(step, snapshot.Target, includeElement: true);
 
             var title = _titleGenerator.GenerateWithReason(step);
             var replaceTitle = string.IsNullOrWhiteSpace(step.UserTitle) ||
@@ -1212,9 +1133,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 step.UserTitle = title.Title;
             }
 
-            var screenshot = await CaptureWithoutIslandAsync(() => _screenshotService.CaptureAsync(GetSessionImagesDirectory(), $"step-{step.Index:000}-manual.png", x, y, ScreenshotMode, resolution.TargetHwnd));
-            ApplyScreenshotResult(step, screenshot);
-            step.ScreenshotCaptured = true;
+            await SavePointerScreenshotAsync(step, snapshot, $"step-{step.Index:000}-manual.png", drawHighlight: true);
             SyncSessionOrder();
             await SaveSessionAsync(showMessage: false);
         }
@@ -1265,7 +1184,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         _isRecording = false;
         _recordingStatusTimer.Stop();
-        _typingTimer.Stop();
         CloseRecordingIsland();
         StopHooks();
         if (_trayIcon is not null)
@@ -1408,39 +1326,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         SyncSessionOrder();
         RefreshRecordingStatus();
-    }
-
-    private async Task RemoveTrailingStopNoiseStepAsync()
-    {
-        await _captureLock.WaitAsync();
-        try
-        {
-            var lastStep = Steps.LastOrDefault();
-            if (lastStep is null || !IsTrailingStopNoiseStep(lastStep))
-            {
-                return;
-            }
-
-            Steps.Remove(lastStep);
-            _session.Steps.Remove(lastStep);
-            RenumberSteps();
-        }
-        finally
-        {
-            _captureLock.Release();
-        }
-    }
-
-    private bool IsTrailingStopNoiseStep(RecordedStep step)
-    {
-        var classification = _clickTargetClassifier.ClassifyPoint(step.ClickX, step.ClickY, GetOpenStepsWindowHandles()).Classification;
-        if (classification is ClickClassification.OpenStepsWindow or ClickClassification.TaskbarOrShell)
-        {
-            return true;
-        }
-
-        var currentProcessName = Process.GetCurrentProcess().ProcessName;
-        return string.Equals(step.ProcessName, currentProcessName, StringComparison.OrdinalIgnoreCase);
     }
 
     private void SyncSessionOrder(bool refreshStepViews = true)
@@ -1609,6 +1494,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         Dispatcher.Invoke(() =>
         {
+            _mouseHook?.FlushPendingLeftClick();
             _isPaused = !_isPaused;
             RefreshRecordingStatus();
         });

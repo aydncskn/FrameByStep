@@ -57,7 +57,7 @@ public sealed class GlobalKeyboardHook : IDisposable
             try
             {
                 var data = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
-                var captured = ClassifyKey((int)data.VkCode);
+                var captured = ClassifyKey((int)data.VkCode, IsDown(0x11) || IsDown(0xA2) || IsDown(0xA3));
                 if (captured is not null)
                 {
                     KeyboardInputCaptured?.Invoke(this, captured);
@@ -72,12 +72,8 @@ public sealed class GlobalKeyboardHook : IDisposable
         return NativeMethods.CallNextHookEx(_hookHandle, nCode, wParam, lParam);
     }
 
-    private static KeyboardInputEventArgs? ClassifyKey(int vkCode)
+    internal static KeyboardInputEventArgs? ClassifyKey(int vkCode, bool ctrl)
     {
-        var ctrl = IsDown(0x11) || IsDown(0xA2) || IsDown(0xA3);
-        var alt = IsDown(0x12) || IsDown(0xA4) || IsDown(0xA5);
-        var shift = IsDown(0x10) || IsDown(0xA0) || IsDown(0xA1);
-
         if (ctrl)
         {
             var shortcut = vkCode switch
@@ -115,26 +111,7 @@ public sealed class GlobalKeyboardHook : IDisposable
             return new KeyboardInputEventArgs(KeyboardInputKind.SpecialKey, special, null);
         }
 
-        if (alt || ctrl)
-        {
-            return null;
-        }
-
-        if (IsPrintableTypingKey(vkCode) || vkCode == 0x20)
-        {
-            return new KeyboardInputEventArgs(KeyboardInputKind.Text, shift ? "Shift+Text" : "Text", null);
-        }
-
         return null;
-    }
-
-    private static bool IsPrintableTypingKey(int vkCode)
-    {
-        return vkCode is >= 0x30 and <= 0x39
-            or >= 0x41 and <= 0x5A
-            or >= 0x60 and <= 0x6F
-            or >= 0xBA and <= 0xC0
-            or >= 0xDB and <= 0xDE;
     }
 
     private static bool IsDown(int virtualKey)

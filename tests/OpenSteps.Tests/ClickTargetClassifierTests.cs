@@ -19,7 +19,7 @@ public sealed class ClickTargetClassifierTests
             "explorer",
             new HashSet<IntPtr>());
 
-        Assert.Equal(ClickClassification.TaskbarOrShell, target.Classification);
+        Assert.Equal(ClickClassification.NotificationArea, target.Classification);
         Assert.False(new CaptureTargetResolver().Resolve(target, null).ShouldRecord);
     }
 
@@ -37,7 +37,6 @@ public sealed class ClickTargetClassifierTests
             new HashSet<IntPtr>());
 
         Assert.Equal(ClickClassification.TaskbarOrShell, info.Classification);
-        Assert.Equal("Skipped taskbar/shell click", info.SkipReason);
     }
 
     [Fact]
@@ -70,7 +69,7 @@ public sealed class ClickTargetClassifierTests
             new HashSet<IntPtr>(),
             ["Windows.UI.Composition.DesktopWindowContentBridge", "TrayNotifyWnd", "Shell_TrayWnd"]);
 
-        Assert.Equal(ClickClassification.TaskbarOrShell, info.Classification);
+        Assert.Equal(ClickClassification.NotificationArea, info.Classification);
     }
 
     [Fact]
@@ -143,7 +142,7 @@ public sealed class ClickTargetClassifierTests
     }
 
     [Fact]
-    public void TaskbarClick_DoesNotResolveToRecordedTarget()
+    public void TaskbarClick_RecordsTheScreenPoint()
     {
         var target = ClickTargetClassifier.CreateInfo(
             900,
@@ -157,8 +156,9 @@ public sealed class ClickTargetClassifierTests
 
         var resolution = new CaptureTargetResolver().Resolve(target, null);
 
-        Assert.False(resolution.ShouldRecord);
-        Assert.Equal("SkippedTaskbar", resolution.ResolutionSource);
+        Assert.True(resolution.ShouldRecord);
+        Assert.Equal(IntPtr.Zero, resolution.TargetHwnd);
+        Assert.Equal("Taskbar", resolution.ResolutionSource);
     }
 
     [Fact]

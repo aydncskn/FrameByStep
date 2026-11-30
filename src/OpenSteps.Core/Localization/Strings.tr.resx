@@ -172,4 +172,5 @@
   <data name="StepDescription" xml:space="preserve"><value>Adım açıklaması</value></data>
   <data name="CapturingMode" xml:space="preserve"><value>Yakalanan alan: {0}</value></data>
   <data name="CapturedSummary" xml:space="preserve"><value>{0} kaydedildi · Yerel kayıt klasörü: {1}</value></data>
+  <data name="ActionRecordingStart" xml:space="preserve"><value>Kayıt başlangıcı</value></data>
 </root>

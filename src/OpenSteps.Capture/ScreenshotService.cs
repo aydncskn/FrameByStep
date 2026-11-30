@@ -87,7 +87,7 @@ public sealed class ScreenshotService
                 {
                     return CaptureActiveWindow(sessionDirectory, fileName, clickX, clickY, targetHwnd, drawHighlight, cancellationToken);
                 }
-                catch (Exception ex) when (ex is InvalidOperationException or IOException or System.Runtime.InteropServices.ExternalException or ArgumentException)
+                catch (Exception ex) when (IsCaptureError(ex))
                 {
                     var fullDesktop = CaptureFullDesktop(sessionDirectory, fileName, clickX, clickY, drawHighlight, cancellationToken);
                     return ScreenshotFallbackFactory.WithFallbackMetadata(fullDesktop, requestedMode, ex.Message);
@@ -132,129 +132,162 @@ public sealed class ScreenshotService
         }, cancellationToken);
     }
 
-    private ScreenshotCaptureResult CaptureActiveWindow(
-        string sessionDirectory,
-        string fileName,
-        int clickX,
-        int clickY,
-        IntPtr targetHwnd,
-        bool drawHighlight,
-        CancellationToken cancellationToken)
+    public Frame CaptureVisibleFrame(int x, int y, ScreenshotMode mode, IntPtr window, bool requirePointInWindow = true)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var bounds = targetHwnd == IntPtr.Zero
-            ? _windowBoundsService.GetForegroundWindowBounds()
-            : _windowBoundsService.GetWindowBounds(targetHwnd);
-        var captureBounds = Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
-        var (highlightX, highlightY) = ScreenshotCoordinateMapper.ToCapturedPoint(clickX, clickY, bounds.Left, bounds.Top);
-        var highlightInside = ScreenshotCoordinateMapper.IsInsideCapturedBounds(highlightX, highlightY, bounds.Width, bounds.Height);
-        var filePath = Path.Combine(sessionDirectory, fileName);
-
-        using var bitmap = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppArgb);
-        using (var graphics = Graphics.FromImage(bitmap))
+        if (mode == ScreenshotMode.ActiveWindow)
         {
-            graphics.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, captureBounds.Size, CopyPixelOperation.SourceCopy);
-            if (drawHighlight && highlightInside)
+            try
             {
-                DrawClickHighlight(graphics, highlightX, highlightY);
+                if (window == IntPtr.Zero)
+                {
+                    throw new InvalidOperationException("No application window was selected.");
+                }
+
+                var frame = CaptureWindowFrame(x, y, window);
+                if (!requirePointInWindow || frame.Bounds.Contains(x, y))
+                {
+                    return frame;
+                }
+                frame.Dispose();
+                throw new InvalidOperationException("The screen point is outside the application window.");
+            }
+            catch (Exception ex) when (IsCaptureError(ex))
+            {
+                return CaptureScreenFrame(x, y, ScreenshotCaptureMode.MonitorContainingClick, mode, ex.Message);
             }
         }
 
-        bitmap.Save(filePath, ImageFormat.Png);
+        return CaptureScreenFrame(x, y, mode == ScreenshotMode.ActiveMonitor
+            ? ScreenshotCaptureMode.MonitorContainingClick : ScreenshotCaptureMode.FullVirtualDesktop, mode);
+    }
 
-        return new ScreenshotCaptureResult
-        {
-            FilePath = filePath,
-            CaptureMode = ScreenshotCaptureMode.FullVirtualDesktop,
-            Monitor = _monitorService.GetMonitorFromPoint(clickX, clickY),
-            CaptureLeft = bounds.Left,
-            CaptureTop = bounds.Top,
-            CaptureRight = bounds.Right,
-            CaptureBottom = bounds.Bottom,
-            LocalClickX = highlightX,
-            LocalClickY = highlightY,
-            ScreenshotWidth = bitmap.Width,
-            ScreenshotHeight = bitmap.Height,
-            RequestedScreenshotMode = ScreenshotMode.ActiveWindow,
-            ActualScreenshotMode = ScreenshotMode.ActiveWindow,
-            UsedScreenshotFallback = false,
-            CapturedBounds = new ScreenBounds(bounds.Left, bounds.Top, bounds.Width, bounds.Height),
-            GlobalClickX = clickX,
-            GlobalClickY = clickY,
-            HighlightX = highlightX,
-            HighlightY = highlightY,
-            HighlightWasInsideCapturedBounds = highlightInside,
-            BoundsSource = bounds.Source
-        };
+    private static bool IsCaptureError(Exception ex) => ex is InvalidOperationException or IOException
+        or System.Runtime.InteropServices.ExternalException or System.ComponentModel.Win32Exception or ArgumentException;
+
+    private ScreenshotCaptureResult CaptureActiveWindow(
+        string sessionDirectory, string fileName, int x, int y, IntPtr window,
+        bool drawHighlight, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var frame = CaptureWindowFrame(x, y, window);
+        return SaveFrame(frame, sessionDirectory, fileName, drawHighlight);
+    }
+
+    private Frame CaptureWindowFrame(int x, int y, IntPtr window)
+    {
+        var bounds = window == IntPtr.Zero
+            ? _windowBoundsService.GetForegroundWindowBounds()
+            : _windowBoundsService.GetWindowBounds(window);
+        return new Frame(Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom),
+            x, y, ScreenshotCaptureMode.FullVirtualDesktop, ScreenshotMode.ActiveWindow, ScreenshotMode.ActiveWindow, bounds.Source);
     }
 
     private ScreenshotCaptureResult CaptureFullDesktop(
-        string sessionDirectory,
-        string fileName,
-        int clickX,
-        int clickY,
-        bool drawHighlight,
-        CancellationToken cancellationToken)
+        string sessionDirectory, string fileName, int x, int y, bool drawHighlight, CancellationToken cancellationToken)
     {
-        return CaptureLegacy(sessionDirectory, fileName, clickX, clickY, ScreenshotCaptureMode.FullVirtualDesktop, drawHighlight, cancellationToken);
+        return CaptureLegacy(sessionDirectory, fileName, x, y, ScreenshotCaptureMode.FullVirtualDesktop, drawHighlight, cancellationToken);
     }
 
     private ScreenshotCaptureResult CaptureLegacy(
-        string sessionDirectory,
-        string fileName,
-        int clickX,
-        int clickY,
-        ScreenshotCaptureMode captureMode,
-        bool drawHighlight,
-        CancellationToken cancellationToken)
+        string sessionDirectory, string fileName, int x, int y, ScreenshotCaptureMode mode,
+        bool drawHighlight, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var requested = mode == ScreenshotCaptureMode.MonitorContainingClick ? ScreenshotMode.ActiveMonitor : ScreenshotMode.FullDesktop;
+        using var frame = CaptureScreenFrame(x, y, mode, requested);
+        return SaveFrame(frame, sessionDirectory, fileName, drawHighlight);
+    }
 
-        // Mouse hooks, Win32 monitor bounds, and Graphics.CopyFromScreen all use physical
-        // virtual-screen pixels. WPF UI coordinates must be converted before reaching here.
-        var monitor = _monitorService.GetMonitorFromPoint(clickX, clickY);
-        var bounds = GetCaptureBounds(captureMode, monitor);
-        var (localClickX, localClickY) = MonitorCoordinateMapper.ToLocalPoint(clickX, clickY, bounds.Left, bounds.Top);
-        var highlightInside = ScreenshotCoordinateMapper.IsInsideCapturedBounds(localClickX, localClickY, bounds.Width, bounds.Height);
-        var screenshotMode = captureMode == ScreenshotCaptureMode.MonitorContainingClick ? ScreenshotMode.ActiveMonitor : ScreenshotMode.FullDesktop;
-        var filePath = Path.Combine(sessionDirectory, fileName);
+    private Frame CaptureScreenFrame(int x, int y, ScreenshotCaptureMode mode, ScreenshotMode requested, string? error = null)
+    {
+        var actual = mode == ScreenshotCaptureMode.MonitorContainingClick ? ScreenshotMode.ActiveMonitor : ScreenshotMode.FullDesktop;
+        var bounds = actual == ScreenshotMode.ActiveMonitor
+            ? GetCaptureBounds(mode, _monitorService.GetMonitorFromPoint(x, y))
+            : SystemInformation.VirtualScreen;
+        return new Frame(bounds, x, y, mode, requested, actual,
+            actual == ScreenshotMode.ActiveMonitor ? "MonitorContainingClick" : "VirtualScreen", error);
+    }
 
-        using var bitmap = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppArgb);
-        using (var graphics = Graphics.FromImage(bitmap))
+    public ScreenshotCaptureResult SaveFrame(Frame frame, string sessionDirectory, string fileName, bool drawHighlight)
+    {
+        Directory.CreateDirectory(sessionDirectory);
+        var bounds = frame.Bounds;
+        var x = frame.X - bounds.Left;
+        var y = frame.Y - bounds.Top;
+        var inside = bounds.Contains(frame.X, frame.Y);
+        if (drawHighlight && inside)
         {
-            graphics.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, bounds.Size, CopyPixelOperation.SourceCopy);
-            if (drawHighlight && highlightInside)
-            {
-                DrawClickHighlight(graphics, localClickX, localClickY);
-            }
+            using var graphics = Graphics.FromImage(frame.Bitmap);
+            DrawClickHighlight(graphics, x, y);
         }
 
-        bitmap.Save(filePath, ImageFormat.Png);
+        var file = Path.Combine(sessionDirectory, fileName);
+        frame.Bitmap.Save(file, ImageFormat.Png);
         return new ScreenshotCaptureResult
         {
-            FilePath = filePath,
-            CaptureMode = captureMode,
-            Monitor = monitor,
+            FilePath = file,
+            CaptureMode = frame.CaptureMode,
+            Monitor = _monitorService.GetMonitorFromPoint(frame.X, frame.Y),
             CaptureLeft = bounds.Left,
             CaptureTop = bounds.Top,
             CaptureRight = bounds.Right,
             CaptureBottom = bounds.Bottom,
-            LocalClickX = localClickX,
-            LocalClickY = localClickY,
-            ScreenshotWidth = bitmap.Width,
-            ScreenshotHeight = bitmap.Height,
-            RequestedScreenshotMode = screenshotMode,
-            ActualScreenshotMode = screenshotMode,
-            UsedScreenshotFallback = false,
+            LocalClickX = x,
+            LocalClickY = y,
+            ScreenshotWidth = bounds.Width,
+            ScreenshotHeight = bounds.Height,
+            RequestedScreenshotMode = frame.RequestedMode,
+            ActualScreenshotMode = frame.ActualMode,
+            UsedScreenshotFallback = frame.Error is not null,
+            ScreenshotError = frame.Error,
             CapturedBounds = new ScreenBounds(bounds.Left, bounds.Top, bounds.Width, bounds.Height),
-            GlobalClickX = clickX,
-            GlobalClickY = clickY,
-            HighlightX = localClickX,
-            HighlightY = localClickY,
-            HighlightWasInsideCapturedBounds = highlightInside,
-            BoundsSource = captureMode == ScreenshotCaptureMode.FullVirtualDesktop ? "VirtualScreen" : "MonitorContainingClick"
+            GlobalClickX = frame.X,
+            GlobalClickY = frame.Y,
+            HighlightX = drawHighlight ? x : null,
+            HighlightY = drawHighlight ? y : null,
+            HighlightWasInsideCapturedBounds = drawHighlight && inside,
+            BoundsSource = frame.BoundsSource
         };
+    }
+
+    public sealed class Frame : IDisposable
+    {
+        internal Frame(Rectangle bounds, int x, int y, ScreenshotCaptureMode captureMode,
+            ScreenshotMode requestedMode, ScreenshotMode actualMode, string boundsSource, string? error = null)
+        {
+            Bounds = bounds;
+            X = x;
+            Y = y;
+            CaptureMode = captureMode;
+            RequestedMode = requestedMode;
+            ActualMode = actualMode;
+            BoundsSource = boundsSource;
+            Error = error;
+
+            Bitmap = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppRgb);
+            try
+            {
+                using var graphics = Graphics.FromImage(Bitmap);
+                graphics.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, bounds.Size, CopyPixelOperation.SourceCopy);
+            }
+            catch
+            {
+                Bitmap.Dispose();
+                throw;
+            }
+        }
+
+        internal Rectangle Bounds { get; }
+        internal int X { get; }
+        internal int Y { get; }
+        internal ScreenshotCaptureMode CaptureMode { get; }
+        internal ScreenshotMode RequestedMode { get; }
+        internal ScreenshotMode ActualMode { get; }
+        internal string BoundsSource { get; }
+        internal string? Error { get; }
+        internal Bitmap Bitmap { get; }
+
+        public void Dispose() => Bitmap.Dispose();
     }
 
     private static Rectangle GetCaptureBounds(ScreenshotCaptureMode captureMode, DisplayMonitorInfo monitor)

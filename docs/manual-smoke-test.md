@@ -6,8 +6,8 @@ Use a Windows 11 x64 desktop and sample data. Test the Release package on the de
 
 1. Run the portable EXE and verify that the compact recorder opens.
 2. Click **Start recording**. Check that the recorder hides, the top recording control and tray icon appear, and Windows shows no recording-start notification.
-3. In a sample app, left-click, right-click, double-click, and type a unique sample string. Verify that the expected steps appear. The typed characters may appear in screenshots. Check the saved session JSON to confirm the characters are excluded from recorded keyboard data.
-4. Use the tray menu to pause and resume. Click the sample app while paused and after resuming, and verify that only the latter action adds a step. Verify that clicks on the taskbar, tray, and OpenSteps controls add no steps.
+3. Confirm the first screenshot appears before any input. In a sample app, left-click a blank area, right-click, double-click, type 100 sample characters, then press Enter and Tab. Verify three mouse steps and two keyboard steps. The typed characters may appear in screenshots. Check the saved session JSON to confirm the characters are excluded from recorded keyboard data.
+4. Use the tray menu to pause and resume. Click the sample app while paused and after resuming, and verify that only the latter action adds a step. Verify a pinned taskbar app produces a marked screenshot of its shortcut. Verify the tray and FrameByStep controls add no steps. Close a visible popup and check that the click screenshot still shows it.
 5. Click **Stop Recording** and save the HTML guide. Repeat and cancel the save dialog. Open **Saved guides** to confirm that both sessions are available and the second recording started at step one.
 6. Open a saved guide and use **Record more steps**. Verify that the new steps are appended to that guide.
 

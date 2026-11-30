@@ -8,5 +8,6 @@ public enum StepActionType
     SpecialKey = 3,
     Manual = 4,
     RightClick = 5,
-    DoubleClick = 6
+    DoubleClick = 6,
+    RecordingStart = 7
 }

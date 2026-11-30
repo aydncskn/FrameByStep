@@ -1,28 +1,30 @@
 using System.Runtime.InteropServices;
-using System.Threading;
+using System.Windows.Threading;
 using OpenSteps.Core.Models;
 
 namespace OpenSteps.Capture;
 
 public sealed class GlobalMouseHook : IDisposable
 {
-    private readonly object _clickSync = new();
     private readonly TimeSpan _doubleClickTime;
     private readonly int _doubleClickWidth;
     private readonly int _doubleClickHeight;
-    private readonly Func<int, int, bool> _shouldIgnoreClick;
+    private readonly Func<int, int, PointerSnapshot?> _capture;
     private readonly NativeMethods.LowLevelHookProc _callback;
-    private PendingLeftClick? _pendingLeftClick;
-    private System.Threading.Timer? _pendingLeftClickTimer;
+    private readonly DispatcherTimer _pendingClickTimer;
+    private ClickCapturedEventArgs? _pendingClick;
+    private long _pendingClickTime;
     private IntPtr _hookHandle;
 
-    public GlobalMouseHook(Func<int, int, bool>? shouldIgnoreClick = null)
+    public GlobalMouseHook(Func<int, int, PointerSnapshot?> capture)
     {
-        _shouldIgnoreClick = shouldIgnoreClick ?? ((_, _) => false);
+        _capture = capture;
         _callback = HookCallback;
-        _doubleClickTime = TimeSpan.FromMilliseconds(Math.Clamp(NativeMethods.GetDoubleClickTime(), 250, 900));
-        _doubleClickWidth = Math.Max(4, NativeMethods.GetSystemMetrics(NativeMethods.SM_CXDOUBLECLK));
-        _doubleClickHeight = Math.Max(4, NativeMethods.GetSystemMetrics(NativeMethods.SM_CYDOUBLECLK));
+        _doubleClickTime = TimeSpan.FromMilliseconds(NativeMethods.GetDoubleClickTime());
+        _doubleClickWidth = NativeMethods.GetSystemMetrics(NativeMethods.SM_CXDOUBLECLK);
+        _doubleClickHeight = NativeMethods.GetSystemMetrics(NativeMethods.SM_CYDOUBLECLK);
+        _pendingClickTimer = new DispatcherTimer { Interval = _doubleClickTime };
+        _pendingClickTimer.Tick += (_, _) => FlushPendingLeftClick();
     }
 
     public event EventHandler<ClickCapturedEventArgs>? ClickCaptured;
@@ -45,12 +47,13 @@ public sealed class GlobalMouseHook : IDisposable
 
     public void Stop()
     {
+        _pendingClickTimer.Stop();
+        _pendingClick?.Snapshot.Frame?.Dispose();
+        _pendingClick = null;
         if (!IsRunning)
         {
             return;
         }
-
-        FlushPendingLeftClick();
         NativeMethods.UnhookWindowsHookEx(_hookHandle);
         _hookHandle = IntPtr.Zero;
     }
@@ -62,85 +65,63 @@ public sealed class GlobalMouseHook : IDisposable
 
     private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
-        if (nCode >= 0 && (wParam == NativeMethods.WM_LBUTTONDOWN || wParam == NativeMethods.WM_RBUTTONDOWN))
+        try
         {
-            var data = Marshal.PtrToStructure<NativeMethods.MSLLHOOKSTRUCT>(lParam);
-            if (!_shouldIgnoreClick(data.Pt.X, data.Pt.Y))
+            if (nCode >= 0 && (wParam == NativeMethods.WM_LBUTTONDOWN || wParam == NativeMethods.WM_RBUTTONDOWN))
             {
-                if (wParam == NativeMethods.WM_RBUTTONDOWN)
-                {
-                    FlushPendingLeftClick();
-                    ClickCaptured?.Invoke(this, new ClickCapturedEventArgs(data.Pt.X, data.Pt.Y, StepActionType.RightClick, "Right"));
-                }
-                else
-                {
-                    HandleLeftClick(data.Pt.X, data.Pt.Y);
-                }
+                var data = Marshal.PtrToStructure<NativeMethods.MSLLHOOKSTRUCT>(lParam);
+                RecordButtonDown(data.Pt.X, data.Pt.Y, wParam == NativeMethods.WM_RBUTTONDOWN, Environment.TickCount64);
             }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
         }
 
         return NativeMethods.CallNextHookEx(_hookHandle, nCode, wParam, lParam);
     }
 
-    private void HandleLeftClick(int x, int y)
+    internal void RecordButtonDown(int x, int y, bool rightClick, long timestamp)
     {
-        ClickCapturedEventArgs? doubleClick = null;
-        lock (_clickSync)
+        if (_capture(x, y) is not { } snapshot)
         {
-            var now = DateTimeOffset.Now;
-            if (_pendingLeftClick is { } pending && IsDoubleClick(pending, x, y, now))
-            {
-                _pendingLeftClickTimer?.Dispose();
-                _pendingLeftClickTimer = null;
-                _pendingLeftClick = null;
-                doubleClick = new ClickCapturedEventArgs(
-                    x,
-                    y,
-                    StepActionType.DoubleClick,
-                    "Left",
-                    2,
-                    $"Second left click within {_doubleClickTime.TotalMilliseconds:0} ms and {_doubleClickWidth}x{_doubleClickHeight}px system bounds.");
-            }
-            else
-            {
-                _pendingLeftClickTimer?.Dispose();
-                _pendingLeftClick = new PendingLeftClick(x, y, now);
-                _pendingLeftClickTimer = new System.Threading.Timer(_ => FlushPendingLeftClick(), null, _doubleClickTime, Timeout.InfiniteTimeSpan);
-            }
+            return;
         }
 
-        if (doubleClick is not null)
+        if (!rightClick && _pendingClick is { } pending
+            && pending.Snapshot.Target.RootHwnd == snapshot.Target.RootHwnd
+            && timestamp - _pendingClickTime <= _doubleClickTime.TotalMilliseconds
+            && Math.Abs(x - pending.X) <= _doubleClickWidth / 2
+            && Math.Abs(y - pending.Y) <= _doubleClickHeight / 2)
         {
-            ClickCaptured?.Invoke(this, doubleClick);
-        }
-    }
-
-    private bool IsDoubleClick(PendingLeftClick pending, int x, int y, DateTimeOffset now)
-    {
-        return now - pending.Timestamp <= _doubleClickTime
-            && Math.Abs(x - pending.X) <= _doubleClickWidth
-            && Math.Abs(y - pending.Y) <= _doubleClickHeight;
-    }
-
-    private void FlushPendingLeftClick()
-    {
-        ClickCapturedEventArgs? click = null;
-        lock (_clickSync)
-        {
-            if (_pendingLeftClick is null)
-            {
-                return;
-            }
-
-            _pendingLeftClickTimer?.Dispose();
-            _pendingLeftClickTimer = null;
-            var pending = _pendingLeftClick;
-            _pendingLeftClick = null;
-            click = new ClickCapturedEventArgs(pending.X, pending.Y, StepActionType.Click, "Left");
+            _pendingClickTimer.Stop();
+            _pendingClick = null;
+            snapshot.Frame?.Dispose();
+            ClickCaptured?.Invoke(this, new ClickCapturedEventArgs(pending.Snapshot, StepActionType.DoubleClick,
+                "Left", 2, "Second left click within the system double-click time and bounds."));
+            return;
         }
 
-        ClickCaptured?.Invoke(this, click);
+        FlushPendingLeftClick();
+        if (rightClick)
+        {
+            ClickCaptured?.Invoke(this, new ClickCapturedEventArgs(snapshot, StepActionType.RightClick, "Right"));
+            return;
+        }
+
+        _pendingClick = new ClickCapturedEventArgs(snapshot);
+        _pendingClickTime = timestamp;
+        _pendingClickTimer.Start();
     }
 
-    private sealed record PendingLeftClick(int X, int Y, DateTimeOffset Timestamp);
+    public void FlushPendingLeftClick()
+    {
+        _pendingClickTimer.Stop();
+        var click = _pendingClick;
+        _pendingClick = null;
+        if (click is not null)
+        {
+            ClickCaptured?.Invoke(this, click);
+        }
+    }
 }

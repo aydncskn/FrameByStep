@@ -172,4 +172,5 @@
   <data name="StepDescription" xml:space="preserve"><value>Step description</value></data>
   <data name="CapturingMode" xml:space="preserve"><value>Capturing: {0}</value></data>
   <data name="CapturedSummary" xml:space="preserve"><value>{0} captured · Local session folder: {1}</value></data>
+  <data name="ActionRecordingStart" xml:space="preserve"><value>Recording started</value></data>
 </root>

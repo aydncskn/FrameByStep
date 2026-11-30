@@ -6,7 +6,7 @@
 
 FrameByStep, ekran görüntüleri ve tıklamalarla adım adım rehber hazırlayan açık kaynaklı bir Windows uygulamasıdır. Paylaştığınız rehber Edge veya Chrome’da çevrimdışı açılır.
 
-[**Windows için indir**](https://github.com/aydncskn/FrameByStep/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P25S9LVZ7PW) · [Sürüm notları](docs/releases/v1.2.1.md) · [Geri bildirim](mailto:framebystep.feedback@outlook.com)
+[**Windows için indir**](https://github.com/aydncskn/FrameByStep/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P25S9LVZ7PW) · [Sürüm notları](docs/releases/v1.2.2.md) · [Geri bildirim](mailto:framebystep.feedback@outlook.com)
 
 <p align="center">
   <a href="img/current/html-guide.png"><img src="img/current/html-guide.png" alt="FrameByStep HTML rehberinde adım listesi, Not Defteri’ndeki örnek iş akışı ve gezinme düğmeleri" /></a>
@@ -41,7 +41,7 @@ Kayıt çubuğunda **Yakalama** menüsünden **Etkin Ekran**, **Tüm Masaüstü*
   <a href="img/current/recorder.png"><img src="img/current/recorder.png" alt="FrameByStep logosu ve Etkin Pencere modu seçili kayıt çubuğu" /></a>
 </p>
 
-Kayıt sırasında alt çubuk gizlenir. Ekranın üstündeki yüzen kontrol adım sayısını ve **Kaydı Durdur** düğmesini gösterir. FrameByStep sol, sağ ve çift tıklamaları ekran görüntüsü, tıklama işareti ve uygulamanın sağladığı arayüz bilgileriyle kaydeder. FrameByStep’in kendi arayüzüne, görev çubuğuna ve sistem tepsisine yapılan tıklamalar filtrelenir.
+Kayıt başlarken alt çubuk gizlenir ve ilk ekran görüntüsü otomatik alınır. Ekranın üstündeki yüzen kontrol adım sayısını ve **Kaydı Durdur** düğmesini gösterir. FrameByStep sol, sağ ve çift tıklamaları ekran görüntüsü, tıklama işareti ve uygulamanın sağladığı arayüz bilgileriyle kaydeder. Görev çubuğundaki kısayollar ve uygulamalardaki boş alan tıklamaları da kaydedilir. FrameByStep kontrolleri ve sistem tepsisi filtrelenir.
 
 ### 2. Kaydedin veya düzenleyin
 
@@ -85,7 +85,7 @@ Her oturumda bir `session.json` dosyası ve ekran görüntüleri bulunur. **Kay�
 
 Etkin pencere yakalanamazsa uygulama tüm masaüstü görüntüsüne geri dönebilir. Ekran görüntüleri ve pencere/arayüz bilgileri özel veriler içerebilir; paylaşacağınız rehberi kontrol edin ve gerektiğinde kırpma veya gizleme araçlarını kullanın.
 
-Yazı yazma eylemi algılanır, ancak yazılan karakterler saklanmaz. `Enter`, `Tab` ve `Ctrl+S` gibi tuşlar veya kısayollar adım olarak kaydedilebilir. Yazdığınız metin yine de ekran görüntüsünde görünebilir.
+Normal yazma girdileri kayıt adımı oluşturmaz. `Enter`, `Tab` ve `Ctrl+S` gibi tuşlar veya kısayollar adım olarak kaydedilebilir. Yazdığınız metin yine de ekran görüntüsünde görünebilir.
 
 ## Bilinen sınırlar
 

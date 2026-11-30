@@ -6,5 +6,6 @@ public enum ClickClassification
     OpenStepsWindow,
     TaskbarOrShell,
     DesktopShell,
-    Unknown
+    Unknown,
+    NotificationArea
 }
