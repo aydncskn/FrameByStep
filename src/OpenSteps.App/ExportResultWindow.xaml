@@ -9,38 +9,48 @@
         <DockPanel>
 
             <!--  Footer actions  -->
-            <StackPanel DockPanel.Dock="Bottom"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Right"
-                        Margin="0,18,0,0">
-                <Button Content="{DynamicResource Loc.Close}"
-                        Click="Close_Click"
-                        Padding="18,0" Height="34" />
-                <Button Click="CopyPath_Click"
-                        Margin="10,0,0,0"
-                        Padding="16,0" Height="34">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE8C8;"
-                                   FontFamily="Segoe MDL2 Assets"
-                                   FontSize="13"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,8,0" />
-                        <TextBlock Text="{DynamicResource Loc.CopyPath}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button Click="OpenFolder_Click"
-                        Margin="10,0,0,0"
-                        Padding="18,0" Height="34"
-                        Style="{StaticResource PrimaryActionButton}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE838;"
-                                   FontFamily="Segoe MDL2 Assets"
-                                   FontSize="13"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,8,0" />
-                        <TextBlock Text="{DynamicResource Loc.OpenFolder}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
+                <TextBlock x:Name="OpenFileError"
+                           Text="{DynamicResource Loc.OpenExportedFileFailed}"
+                           Foreground="{StaticResource DangerBrush}"
+                           TextWrapping="Wrap" Visibility="Collapsed"
+                           Margin="0,0,0,10" />
+                <WrapPanel
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right">
+                    <Button Content="{DynamicResource Loc.Close}"
+                            Click="Close_Click"
+                            Padding="18,0" Height="34" />
+                    <Button Click="CopyPath_Click"
+                            Margin="10,0,0,0"
+                            Padding="16,0" Height="34">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8C8;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="13"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0" />
+                            <TextBlock Text="{DynamicResource Loc.CopyPath}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Click="OpenFolder_Click"
+                            Margin="10,0,0,0"
+                            Padding="18,0" Height="34">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE838;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="13"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0" />
+                            <TextBlock Text="{DynamicResource Loc.OpenFolder}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Content="{DynamicResource Loc.OpenExportedFile}"
+                            Click="OpenFile_Click"
+                            Margin="10,0,0,0"
+                            Padding="18,0" Height="34"
+                            Style="{StaticResource PrimaryActionButton}" />
+                </WrapPanel>
             </StackPanel>
 
             <!--  Header  -->

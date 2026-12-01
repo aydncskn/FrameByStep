@@ -12,7 +12,7 @@
     .sidebar{display:flex;flex-direction:column;overflow:hidden}.sidebar-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px;border-bottom:1px solid #edf1f8}.sidebar h2{font-size:20px;margin:0}.sidebar-header .tool{padding:8px;min-height:36px;background:transparent;border-color:transparent}.sidebar-header .tool:hover{background:#edf5ff}.sidebar-toggle-open{display:none!important}.list-collapsed .sidebar-toggle-open{display:inline-flex!important}.steps{overflow-y:auto;flex:1;padding:8px;scrollbar-width:thin;scrollbar-color:#bbc9da transparent}
     .step{display:flex;align-items:center;gap:14px;width:100%;padding:16px 10px;text-align:left;border:1px solid transparent;border-bottom-color:#e8eef6;background:#fff;border-radius:7px;color:#142f5f;min-height:110px}.step:hover{background:#f4f8fe}.step.active{background:#edf6ff;border-color:#1685ff;box-shadow:inset 0 0 0 1px #1685ff}.step img{width:78px;height:60px;object-fit:contain;border:1px solid #cfdae6;border-radius:3px;background:#f3f5f8;flex:none}.step strong{display:block;font-size:16px;margin-bottom:5px}.step-summary{font-size:13px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
     .main{display:flex;flex-direction:column;padding:12px;gap:12px}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}.title-group{display:flex;align-items:center;gap:10px}.toolbar h1{font-size:28px;letter-spacing:-.7px;margin:0;white-space:nowrap}.tools{display:flex;align-items:center;gap:8px}.icon{width:18px;height:18px;vertical-align:middle}.tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fbfdff;border:1px solid #dce7f6;border-radius:7px;color:#20477a;padding:10px 13px;min-height:40px;white-space:nowrap}.tool:hover{background:#edf5ff}.zoom{display:flex;border:1px solid #dce7f6;border-radius:7px;overflow:hidden}.zoom button{border:0;border-radius:0;background:#fbfdff;padding:8px 12px;color:#20477a;min-height:40px}.zoom button+button{border-left:1px solid #e5edf8}#zoom-fit{font-size:12px;min-width:58px}
-    #slideshow[hidden]{display:none!important}#slideshow{position:fixed;inset:0;width:100%;height:100%;padding:0;margin:0;background:#000;z-index:2147483000;outline:none;cursor:none;overflow:hidden}#slideshow:fullscreen{background:#000;width:100vw;height:100vh}#slideshow::backdrop{background:#000}#slideshow-image{display:block;width:100%;height:100%;object-fit:contain;object-position:center;border:0;margin:0;padding:0}.tool.slideshow-start{background:#087ff0;border-color:#087ff0;color:#fff}.tool.slideshow-start:hover{background:#076ed0}
+    #slideshow[hidden]{display:none!important}#slideshow{position:fixed;inset:0;width:100%;height:100%;padding:0;margin:0;background:#000;z-index:2147483000;outline:none;overflow:hidden;display:flex;flex-direction:column}#slideshow:fullscreen{background:#000;width:100vw;height:100vh}#slideshow::backdrop{background:#000}#slideshow-stage{flex:1;min-height:0;overflow:hidden;display:grid;place-items:center;grid-template: minmax(0,1fr) / minmax(0,1fr)}#slideshow-image{display:block;width:100%;height:auto}.tool.slideshow-start{background:#087ff0;border-color:#087ff0;color:#fff}.tool.slideshow-start:hover{background:#076ed0}
     .stage{flex:1;min-height:0;overflow:auto;border:1px solid #dce7f6;border-radius:8px;background:#f1f5fa}.canvas{display:flex;align-items:center;justify-content:center;min-width:100%;min-height:100%;width:max-content;padding:16px}#step-image{display:block;max-width:none;height:auto;flex:none;cursor:zoom-in;box-shadow:0 2px 9px #16304c1c}
     .bottom{display:flex;align-items:stretch;gap:14px}.caption{display:flex;align-items:center;gap:14px;flex:1;min-width:0;padding:14px;border:1px solid #dfe9f7;border-radius:9px;min-height:80px}.badge{display:grid;place-items:center;flex:none;background:#087ff0;color:#fff;width:44px;height:44px;border-radius:50%;font-size:22px;font-weight:600}.description{font-size:15px;line-height:1.55;margin:0;max-height:100px;overflow:auto;overflow-wrap:anywhere}.navigation{display:flex;flex-direction:column;justify-content:center;gap:7px;flex:none}.nav-buttons{display:flex;gap:10px}.nav{border:1px solid #dce7f6;background:#f9fcff;color:#245494;padding:11px 18px;min-width:132px;border-radius:7px}.nav.primary{background:#087ff0;border-color:#087ff0;color:#fff}.hint{font-size:12px;color:#6980a3;text-align:center;margin:0}kbd{font:inherit;background:#f1f6fc;border:1px solid #dbe5f4;border-radius:4px;padding:1px 5px}
     .list-collapsed .viewer{grid-template-columns:minmax(0,1fr)}.list-collapsed .sidebar{display:none}dialog{max-width:480px;width:calc(100% - 32px);border:1px solid #dce7f6;border-radius:12px;color:#17385e;padding:24px;line-height:1.7}dialog::backdrop{background:#0b244c77}dialog h2{margin-top:0;font-size:21px}dialog p{font-size:14px}#close-help{float:right}noscript{position:fixed;inset:0;background:#fff;padding:40px;z-index:10}
@@ -24,18 +24,53 @@
 <style>
   [hidden]{display:none!important}
   .description{white-space:pre-wrap}
+  .stage.playing-click{overflow:hidden}
+  .completion{margin:4px 0 0;color:#196345;font-size:15px;font-weight:600}
+  .image-frame{position:relative;flex:none}
+  .guide-cursor{position:absolute;z-index:1;width:17px;height:23px;pointer-events:none;filter:drop-shadow(0 1px 2px #0009)}
+  .guide-cursor::before,.guide-cursor::after{content:"";position:absolute;clip-path:polygon(0 0,100% 68%,62% 71%,80% 94%,63% 100%,45% 77%,18% 94%)}
+  .guide-cursor::before{inset:0;background:#17242f}
+  .guide-cursor::after{inset:2px;background:#fff}
+  .click-ring{position:absolute;display:grid;place-items:center;width:20px;height:20px;border:2px solid #e0212d;border-radius:50%;box-shadow:0 0 0 1px #fff,0 1px 4px #0008;pointer-events:none;transform:translate(-50%,-50%)}
+  .click-ring::after{content:"";width:4px;height:4px;border-radius:50%;background:#e0212d;box-shadow:0 0 0 1px #fff}
   .empty-thumbnail{display:grid;place-items:center;width:78px;height:60px;flex:none;border:1px solid #cfdae6;border-radius:3px;background:#f3f5f8;color:#6980a3;font-size:12px}
   #image-placeholder{white-space:pre-wrap;text-align:center;color:#6980a3}
   #slideshow-placeholder{display:grid;place-items:center;width:100%;height:100%;padding:32px;color:#fff;white-space:pre-wrap;text-align:center;font-size:24px}
-  @media(max-width:1100px){.empty-thumbnail{width:60px}}
+  .slideshow-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:8px;background:#122033}
+  .slideshow-controls .tool{max-width:100%;white-space:normal}
+  #more-options{display:none;position:relative}
+  #more-options summary{list-style:none;min-width:36px;cursor:pointer}
+  #more-options summary::-webkit-details-marker{display:none}
+  #more-options summary:focus-visible{outline:3px solid #78baff;outline-offset:2px}
+  .options-panel{position:absolute;right:0;top:calc(100% + 4px);z-index:3;min-width:max-content;padding:4px;border:1px solid #dce7f6;border-radius:7px;background:#fff;box-shadow:0 4px 18px #163b6526}
+  .options-panel .tool{display:flex;width:100%;border-color:transparent;justify-content:flex-start}
+  #menu-fit{display:none}
+  @media(max-width:1100px){.empty-thumbnail{width:60px}#more-options{display:block}}
+  @media(max-width:720px){#menu-fit{display:flex}}
+  @media(max-width:400px){.toolbar{flex-wrap:wrap;gap:4px}.tools{margin-left:auto}}
 </style>
 </head>
 <body>
 <div class="viewer"><aside class="sidebar" id="step-panel" aria-label="{{HtmlStepList}}"><div class="sidebar-header"><h2>{{HtmlSteps}}</h2><button class="tool" id="sidebar-close" type="button" title="{{HtmlCloseList}}" aria-label="{{HtmlCloseList}}" aria-controls="step-panel" aria-expanded="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button></div><nav id="step-list" class="steps" aria-label="{{HtmlRecordedSteps}}"></nav></aside>
-    <main class="main"><div class="toolbar"><div class="title-group"><button class="tool sidebar-toggle-open" id="toggle-list" type="button" title="{{HtmlOpenList}}" aria-label="{{HtmlOpenList}}" aria-controls="step-panel" aria-expanded="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><h1 id="counter"></h1></div><div class="tools"><div class="zoom" aria-label="{{HtmlImageZoom}}"><button id="zoom-out" type="button" aria-label="{{HtmlZoomOut}}">−</button><button id="zoom-fit" type="button" title="{{HtmlFitTitle}}">{{HtmlFit}}</button><button id="zoom-in" type="button" aria-label="{{HtmlZoomIn}}">+</button></div><button class="tool slideshow-start" id="start-slideshow" type="button" title="{{HtmlStartSlideshow}}" aria-label="{{HtmlStartSlideshow}}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/><path d="m10 7 5 3-5 3Z"/></svg><span id="slideshow-label">{{HtmlStartSlideshow}}</span></button><button class="tool" id="fullscreen" type="button" aria-label="{{HtmlFullscreen}}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span id="fullscreen-label">{{HtmlFullscreen}}</span></button><button class="tool" id="help-button" type="button" aria-label="{{HtmlHelp}}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg></button></div></div>
-    <div class="stage" id="stage" tabindex="0" aria-label="{{HtmlStepScreenshot}}"><div class="canvas"><img id="step-image" alt=""><span id="image-placeholder" hidden>{{HtmlMissingImage}}</span></div></div>
-    <div class="bottom"><div class="caption" aria-live="polite" aria-atomic="true"><span class="badge" id="badge"></span><p class="description" id="description" data-empty-message="{{HtmlNoSteps}}"></p></div><div class="navigation"><div class="nav-buttons"><button class="nav" id="prev" type="button">← &nbsp; {{HtmlPrevious}}</button><button class="nav primary" id="next" type="button">{{HtmlNext}} &nbsp; →</button></div><p class="hint"><kbd>←</kbd> <kbd>→</kbd> {{HtmlArrowHint}}</p></div></div></main></div>
-    <div id="slideshow" role="dialog" aria-modal="true" aria-label="{{HtmlSlideshow}}" tabindex="-1" hidden><img id="slideshow-image" alt=""><span id="slideshow-placeholder" hidden></span></div>
+    <main class="main"><div class="toolbar"><div class="title-group"><button class="tool sidebar-toggle-open" id="toggle-list" type="button" title="{{HtmlOpenList}}" aria-label="{{HtmlOpenList}}" aria-controls="step-panel" aria-expanded="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><h1 id="counter"></h1></div><div class="tools"><div class="zoom" aria-label="{{HtmlImageZoom}}"><button id="zoom-out" type="button" aria-label="{{HtmlZoomOut}}">−</button><button id="zoom-fit" type="button" title="{{HtmlFitTitle}}">{{HtmlFit}}</button><button id="zoom-in" type="button" aria-label="{{HtmlZoomIn}}">+</button></div><button class="tool slideshow-start" id="start-slideshow" type="button" title="{{HtmlStartSlideshow}}" aria-label="{{HtmlStartSlideshow}}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/><path d="m10 7 5 3-5 3Z"/></svg><span id="slideshow-label">{{HtmlStartSlideshow}}</span></button><button class="tool" id="fullscreen" type="button" aria-label="{{HtmlFullscreen}}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span id="fullscreen-label">{{HtmlFullscreen}}</span></button><button class="tool" id="help-button" type="button" aria-label="{{HtmlHelp}}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg></button>
+      <details id="more-options">
+        <summary class="tool" title="{{HtmlMoreOptions}}" aria-label="{{HtmlMoreOptions}}">⋯</summary>
+        <div class="options-panel">
+          <button class="tool" id="menu-fit" type="button">{{HtmlFitTitle}}</button>
+          <button class="tool" id="menu-help" type="button">{{HtmlHelp}}</button>
+        </div>
+      </details>
+    </div></div>
+    <div class="stage" id="stage" tabindex="0" aria-label="{{HtmlStepScreenshot}}"><div class="canvas"><div class="image-frame"><img id="step-image" alt=""></div><span id="image-placeholder" hidden>{{HtmlMissingImage}}</span></div></div>
+    <div class="bottom"><div class="caption"><span class="badge" id="badge"></span><div><p class="description" id="description" aria-live="polite" data-empty-message="{{HtmlNoSteps}}"></p><p class="completion" id="completion" tabindex="-1" hidden>{{HtmlGuideCompleted}}</p></div></div><div class="navigation"><div class="nav-buttons"><button class="nav" id="prev" type="button">← &nbsp; {{HtmlPrevious}}</button><button class="nav primary" id="next" type="button">{{HtmlNext}} &nbsp; →</button></div><p class="hint"><kbd>←</kbd> <kbd>→</kbd> {{HtmlArrowHint}}</p></div></div></main></div>
+    <div id="slideshow" role="dialog" aria-modal="true" aria-label="{{HtmlSlideshow}}" tabindex="-1" hidden>
+      <div id="slideshow-stage"><div class="image-frame"><img id="slideshow-image" alt=""></div><span id="slideshow-placeholder" hidden></span></div>
+      <div class="slideshow-controls">
+        <button class="tool" id="slide-prev" type="button">{{HtmlPrevious}}</button>
+        <button class="tool" id="slide-next" type="button">{{HtmlNext}}</button>
+        <button class="tool" id="slide-exit" type="button" aria-label="{{HtmlExitSlideshow}}">{{HtmlSlideExit}}</button>
+      </div>
+    </div>
     <dialog id="help"><h2>{{HtmlHelpHeading}}</h2><p id="fullscreen-error" role="alert" hidden>{{HtmlFullscreenError}}</p><p>{{HtmlHelpNavigation}}</p><p>{{HtmlHelpZoom}}</p><p>{{HtmlHelpOffline}}</p><button class="tool" id="close-help" type="button">{{Close}}</button></dialog><noscript>{{HtmlNoScript}}</noscript>
 <script type="application/json" id="step-data">{{STEP_DATA}}</script>
 <script>
@@ -43,10 +78,27 @@
   const steps=JSON.parse(document.getElementById('step-data').textContent);
   const $=id=>document.getElementById(id);
   const labels={{VIEWER_LABELS}};
+  const effectTiming={
+    cursorPixelsPerSecond:1350,
+    afterCursorMs:180,
+    zoomMs:650,
+    afterClickMs:420,
+    ringFadeMs:160,
+    movedRingFadeMs:100,
+    reducedMotionMs:220
+  };
   const format=(template,...values)=>template.replace(/\{(\d+)\}/g,(_,index)=>values[Number(index)]);
   const list=$('step-list'), image=$('step-image'), stage=$('stage');
-  let current=0, zoom=1, presenting=false;
-  const slideshow=$('slideshow'), slideImage=$('slideshow-image');
+  let current=0, zoom=1, presenting=false, completed=false, clickEffect=null, cursorStart=null;
+  const next=$('next'), completion=$('completion');
+  const slideshow=$('slideshow'), slideStage=$('slideshow-stage'), slideImage=$('slideshow-image');
+  const slidePrev=$('slide-prev'), slideNext=$('slide-next'), slideExit=$('slide-exit');
+  const viewer=document.querySelector('.viewer'), options=$('more-options'), optionsToggle=options.querySelector('summary');
+  const help=$('help');
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  const cursor=document.createElement('span');
+  cursor.className='guide-cursor';cursor.setAttribute('aria-hidden','true');
+  let helpTrigger=null;
   const buttons=steps.map((s,i)=>{
     const b=document.createElement('button');b.type='button';b.className='step';b.setAttribute('aria-label',format(labels.stepNumber,s.number));
     const thumb=document.createElement(s.src?'img':'span');
@@ -62,33 +114,142 @@
     image.style.width=Math.max(1,image.naturalWidth*ratio*zoom)+'px';
     $('zoom-fit').textContent=zoom===1?labels.fit:Math.round(zoom*100)+'%';
   }
+  function fitSlide(){
+    if(slideImage.hidden||!slideImage.naturalWidth||!slideStage.clientWidth||!slideStage.clientHeight)return;
+    const ratio=Math.min(slideStage.clientWidth/slideImage.naturalWidth,slideStage.clientHeight/slideImage.naturalHeight);
+    slideImage.parentElement.style.width=slideImage.naturalWidth*ratio+'px';
+  }
   function setZoom(value){
     zoom=Math.max(1,Math.min(4,value));fit();
     const noImage=!steps[current]?.src;
-    $('zoom-out').disabled=noImage||zoom===1;$('zoom-in').disabled=noImage||zoom===4;$('zoom-fit').disabled=noImage;
+    $('zoom-out').disabled=noImage||zoom===1;$('zoom-in').disabled=noImage||zoom===4;$('zoom-fit').disabled=$('menu-fit').disabled=noImage;
   }
   function showImage(target,src,alt){
-    target.hidden=!src;target.alt=alt;
+    target.parentElement.hidden=target.hidden=!src;target.alt=alt;
     if(src)target.src=src;else target.removeAttribute('src');
   }
   function showSlide(){
+    const focused=document.activeElement;
     const s=steps[current];showImage(slideImage,s.src,image.alt);
+    slidePrev.disabled=current===0;
+    if((focused===slidePrev||focused===slideNext)&&focused.disabled)slideExit.focus();
     $('slideshow-placeholder').hidden=!!s.src;
     $('slideshow-placeholder').textContent=`${format(labels.stepNumber,s.number)}\n${s.description}\n${labels.missingImage}`;
   }
-  function show(i){
+  function show(i,previousClick=null){
     if(!steps.length)return;
+    clearClickEffect();
+    completed=false;completion.hidden=true;next.disabled=false;
     current=Math.max(0,Math.min(steps.length-1,i));const s=steps[current];
+    cursorStart=s.click?previousClick:null;
     $('counter').textContent=format(labels.stepCounter,s.number,steps.length);$('badge').textContent=s.number;
     $('description').textContent=s.description||format(labels.stepNumber,s.number);
-    $('prev').disabled=current===0;$('next').disabled=current===steps.length-1;
+    $('prev').disabled=current===0;
     showImage(image,s.src,format(labels.stepImageAlt,s.number));$('image-placeholder').hidden=!!s.src;
     if(presenting)showSlide();
+    placeCursor();
     buttons.forEach((b,n)=>{b.classList.toggle('active',n===current);if(n===current)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
     if(!document.body.classList.contains('list-collapsed'))buttons[current].scrollIntoView({block:'nearest'});setZoom(zoom);stage.scrollTop=0;stage.scrollLeft=0;
   }
+  function cursorPosition(point){
+    return {left:point.x*100+'%',top:point.y*100+'%'};
+  }
+  function placeCursor(){
+    if(!cursorStart||reducedMotion.matches){cursor.remove();return;}
+    Object.assign(cursor.style,cursorPosition(cursorStart));
+    (presenting?slideImage:image).parentElement.append(cursor);
+  }
+  function clearClickEffect(){
+    if(!clickEffect)return;
+    const {ring, animations}=clickEffect;
+    clickEffect=null;
+    ring?.remove();
+    animations.forEach(animation=>animation.cancel());
+    stage.classList.remove('playing-click');
+  }
+  async function finishGuide(){
+    cursor.remove();
+    completed=true;completion.hidden=false;next.disabled=true;
+    if(presenting)await stopSlideshow();
+    else if(document.fullscreenElement){
+      try{await document.exitFullscreen();}
+      catch{next.disabled=false;}
+    }
+    if(!viewer.inert)completion.focus();
+  }
+  async function advance(){
+    if(!steps.length||clickEffect)return;
+    const isLast=current===steps.length-1;
+    const click=steps[current].click, target=presenting?slideImage:image;
+    const frame=target.parentElement;
+    if(click&&!target.complete)return;
+    if(completed||!click||!target.naturalWidth||typeof target.animate!=='function'){
+      if(isLast)await finishGuide();
+      else show(current+1);
+      return;
+    }
+    if(!presenting&&zoom!==1){
+      setZoom(1);stage.scrollTop=0;stage.scrollLeft=0;
+    }
+    if(presenting)fitSlide();
+    const effect={ring:null,animations:[]};
+    clickEffect=effect;
+    const {animations}=effect;
+    const {left:x,top:y}=cursorPosition(click);
+    const reduceMotion=reducedMotion.matches;
+    stage.classList.toggle('playing-click',!presenting&&!reduceMotion);
+    const distance=cursorStart&&!reduceMotion
+      ?Math.hypot((click.x-cursorStart.x)*frame.clientWidth,(click.y-cursorStart.y)*frame.clientHeight):0;
+    const moves=distance>=5;
+    if(moves){
+      placeCursor();
+      const movement=cursor.animate([cursorPosition(cursorStart),{left:x,top:y}],{
+        duration:distance*1000/effectTiming.cursorPixelsPerSecond,
+        endDelay:effectTiming.afterCursorMs,easing:'linear',fill:'forwards'
+      });
+      animations.push(movement);
+      await movement.finished.catch(()=>{});
+      if(clickEffect!==effect)return;
+      Object.assign(cursor.style,{left:x,top:y});
+      movement.cancel();
+      animations.pop();
+    }else cursor.remove();
+
+    const ring=document.createElement('span');
+    ring.className='click-ring';ring.setAttribute('aria-hidden','true');
+    ring.style.left=x;ring.style.top=y;
+    frame.append(ring);
+    effect.ring=ring;
+    const zoomDuration=effectTiming.zoomMs;
+    const duration=(reduceMotion?effectTiming.reducedMotionMs:zoomDuration)+effectTiming.afterClickMs;
+    const timing={duration,fill:'forwards'};
+    const ringFade=Math.min(zoomDuration,moves?effectTiming.movedRingFadeMs:effectTiming.ringFadeMs);
+    const fadeOffset=(moves?zoomDuration-ringFade:0)/duration;
+    const clickOffset=(moves?zoomDuration:ringFade)/duration;
+    const ringFrames=reduceMotion?[{opacity:1},{opacity:1}]
+      :[{opacity:0},{opacity:0,offset:fadeOffset,easing:'ease-out'},{opacity:1,offset:clickOffset},{opacity:1}];
+    animations.push(ring.animate(ringFrames,timing));
+    if(moves){
+      animations.push(cursor.animate([
+        {opacity:1},{opacity:1,offset:fadeOffset},{opacity:0,offset:clickOffset},{opacity:0}
+      ],timing));
+    }
+    if(!reduceMotion){
+      const transformOrigin=x+' '+y;
+      animations.push(frame.animate([
+        {transformOrigin,transform:'scale(1)',easing:'ease-out'},
+        {transformOrigin,transform:'scale(1.24)',offset:zoomDuration/duration},
+        {transformOrigin,transform:'scale(1.24)'}
+      ],timing));
+    }
+    await Promise.allSettled(animations.map(animation=>animation.finished));
+    if(clickEffect!==effect)return;
+    if(isLast){clearClickEffect();await finishGuide();}
+    else show(current+1,click);
+  }
   image.addEventListener('load',fit);
-  $('prev').onclick=()=>show(current-1);$('next').onclick=()=>show(current+1);
+  slideImage.addEventListener('load',fitSlide);
+  $('prev').onclick=()=>show(current-1);next.onclick=advance;
   $('zoom-in').onclick=()=>setZoom(zoom+.25);$('zoom-out').onclick=()=>setZoom(zoom-.25);$('zoom-fit').onclick=()=>setZoom(1);
   image.onclick=()=>setZoom(zoom===1?1.75:1);
   function setSidebar(collapsed,moveFocus=false){
@@ -105,8 +266,10 @@
     catch{$('fullscreen-error').hidden=false;$('help').showModal();}
   };
   function finishSlideshow(){
-    presenting=false;slideshow.hidden=true;slideImage.removeAttribute('src');
-    $('start-slideshow').focus();fit();
+    clearClickEffect();
+    presenting=false;slideshow.hidden=true;viewer.inert=false;slideImage.removeAttribute('src');
+    placeCursor();
+    (completed?completion:$('start-slideshow')).focus();fit();
   }
   async function stopSlideshow(){
     if(document.fullscreenElement===slideshow){try{await document.exitFullscreen();}catch{finishSlideshow();}}
@@ -114,7 +277,9 @@
   }
   $('start-slideshow').onclick=async()=>{
     if(!steps.length)return;
-    presenting=true;showSlide();slideshow.hidden=false;
+    clearClickEffect();
+    presenting=true;showSlide();slideshow.hidden=false;viewer.inert=true;
+    placeCursor();
     try{
       if(!slideshow.requestFullscreen)throw new Error('Fullscreen unavailable');
       await slideshow.requestFullscreen({navigationUI:'hide'});slideshow.focus();
@@ -122,38 +287,69 @@
       finishSlideshow();$('fullscreen-error').hidden=false;$('help').showModal();
     }
   };
-  slideshow.onclick=()=>show(current+1);
+  slideStage.onclick=advance;
+  slidePrev.onclick=()=>show(current-1);
+  slideNext.onclick=advance;
+  slideExit.onclick=stopSlideshow;
   document.addEventListener('fullscreenchange',()=>{
     if(presenting&&document.fullscreenElement!==slideshow)finishSlideshow();
+    if(steps.length)next.disabled=completed&&!document.fullscreenElement;
     const fullscreenLabel=document.fullscreenElement?labels.exitFullscreen:labels.fullscreen;
     $('fullscreen-label').textContent=fullscreenLabel;$('fullscreen').setAttribute('aria-label',fullscreenLabel);fit();
   });
-  $('help-button').onclick=()=>{$('fullscreen-error').hidden=true;$('help').showModal();};$('close-help').onclick=()=>$('help').close();
+  function openHelp(trigger){
+    helpTrigger=trigger;
+    options.open=false;
+    $('fullscreen-error').hidden=true;
+    help.showModal();
+  }
+  $('help-button').onclick=()=>openHelp($('help-button'));
+  $('menu-help').onclick=()=>openHelp(optionsToggle);
+  $('menu-fit').onclick=()=>{setZoom(1);options.open=false;optionsToggle.focus();};
+  $('close-help').onclick=()=>help.close();
+  help.addEventListener('close',()=>{
+    if(helpTrigger){
+      (helpTrigger.getClientRects().length?helpTrigger:optionsToggle.getClientRects().length?optionsToggle:$('help-button')).focus();
+      helpTrigger=null;
+    }
+  });
+  document.addEventListener('click',e=>{
+    if(options.open&&!options.contains(e.target))options.open=false;
+  });
   document.addEventListener('keydown',e=>{
     if(presenting){
       if(e.altKey||e.ctrlKey||e.metaKey)return;
-      if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();show(current+1);}
+      if(e.key==='Tab'){
+        const controls=[slidePrev,slideNext,slideExit].filter(button=>!button.disabled);
+        const index=controls.indexOf(document.activeElement);
+        const nextIndex=index===-1?(e.shiftKey?controls.length-1:0)
+          :(index+(e.shiftKey?-1:1)+controls.length)%controls.length;
+        e.preventDefault();controls[nextIndex].focus();return;
+      }
+      if((e.key===' '||e.key==='Enter')&&e.target instanceof HTMLButtonElement)return;
+      if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)advance();}
       else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();show(current-1);}
       else if(e.key==='Home'){e.preventDefault();show(0);}
       else if(e.key==='End'){e.preventDefault();show(steps.length-1);}
       else if(e.key==='Escape'){e.preventDefault();stopSlideshow();}
-      else if(e.key==='Tab')e.preventDefault();
       return;
     }
-    if($('help').open||e.altKey||e.ctrlKey||e.metaKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
-    if(e.key==='ArrowRight'){e.preventDefault();show(current+1);}
+    if(e.key==='Escape'&&options.open){e.preventDefault();options.open=false;optionsToggle.focus();return;}
+    if(help.open||e.altKey||e.ctrlKey||e.metaKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+    if(e.key==='ArrowRight'){e.preventDefault();if(!e.repeat&&!next.disabled)advance();}
     if(e.key==='ArrowLeft'){e.preventDefault();show(current-1);}
     if(e.key==='Home'){e.preventDefault();show(0);}
     if(e.key==='End'){e.preventDefault();show(steps.length-1);}
     if(e.key==='Escape')setZoom(1);
   });
   new ResizeObserver(fit).observe(stage);
+  new ResizeObserver(fitSlide).observe(slideStage);
   if(steps.length)show(0);
   else{
     $('counter').textContent=format(labels.stepCounter,0,0);$('badge').textContent='0';
     $('description').textContent=$('description').dataset.emptyMessage;
     image.hidden=true;$('image-placeholder').hidden=false;$('image-placeholder').textContent=$('description').dataset.emptyMessage;
-    for(const id of ['prev','next','zoom-in','zoom-out','zoom-fit','start-slideshow'])$(id).disabled=true;
+    for(const id of ['prev','next','zoom-in','zoom-out','zoom-fit','menu-fit','start-slideshow'])$(id).disabled=true;
   }
 })();
 </script>

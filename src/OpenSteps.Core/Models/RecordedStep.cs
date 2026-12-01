@@ -54,6 +54,8 @@ public sealed class RecordedStep
 
     public int? LocalClickY { get; set; }
 
+    public bool AnimateClick { get; set; }
+
     public string? MonitorDeviceName { get; set; }
 
     public int? MonitorIndex { get; set; }

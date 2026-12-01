@@ -71,6 +71,46 @@ public sealed class SingleHtmlExporterTests : IDisposable
     }
 
     [Fact]
+    public async Task SingleHtml_ExportsClickPositionOnTheVisibleImageAndKeepsResultLast()
+    {
+        var original = await WriteImageAsync("original.png", OriginalPng);
+        var edited = await WriteImageAsync("edited.png", EditedPng);
+        var session = new RecordingSession { Title = "Click guide" };
+        session.Steps.Add(new RecordedStep { ActionType = StepActionType.RecordingResult, UserTitle = "Result", ScreenshotPath = original });
+        session.Steps.Add(new RecordedStep
+        {
+            ScreenshotPath = original,
+            EditedScreenshotPath = edited,
+            AnimateClick = true,
+            LocalClickX = 25,
+            LocalClickY = 60,
+            ScreenshotWidth = 100,
+            ScreenshotHeight = 80
+        });
+        session.Steps.Add(new RecordedStep
+        {
+            ScreenshotPath = original,
+            AnimateClick = true,
+            LocalClickX = -1,
+            LocalClickY = 60,
+            ScreenshotWidth = 100,
+            ScreenshotHeight = 80
+        });
+
+        var export = await ExportDirectAsync(session);
+        var html = await File.ReadAllTextAsync(export.SingleHtmlPath);
+        var steps = ReadSteps(html);
+
+        Assert.Equal(0.25, steps[0].GetProperty("click").GetProperty("x").GetDouble());
+        Assert.Equal(0.75, steps[0].GetProperty("click").GetProperty("y").GetDouble());
+        Assert.Equal(Convert.FromBase64String(EditedPng), ReadEmbeddedImages(html)[0]);
+        Assert.Equal(JsonValueKind.Null, steps[1].GetProperty("click").ValueKind);
+        Assert.Equal("Result", steps[2].GetProperty("description").GetString());
+        Assert.Equal(JsonValueKind.Null, steps[2].GetProperty("click").ValueKind);
+        Assert.Contains("Rehber tamamlandı", html);
+    }
+
+    [Fact]
     public async Task SingleHtml_PreservesStepOrderAndEscapesTitlesAndDescriptions()
     {
         var firstImage = await WriteImageAsync("first.png", OriginalPng);

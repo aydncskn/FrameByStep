@@ -29,6 +29,11 @@ public sealed class StepTitleGenerator
             return new StepTitleResult(text.Get("ActionRecordingStart"), "recording start");
         }
 
+        if (step.ActionType == StepActionType.RecordingResult)
+        {
+            return new StepTitleResult(text.Get("ActionRecordingResult"), "recording result");
+        }
+
         if (step.ActionType == StepActionType.Shortcut && !string.IsNullOrWhiteSpace(step.ShortcutName))
         {
             return new StepTitleResult(text.Format("TitlePress", step.ShortcutName), "keyboard shortcut");

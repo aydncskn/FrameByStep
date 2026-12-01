@@ -9,5 +9,6 @@ public enum StepActionType
     Manual = 4,
     RightClick = 5,
     DoubleClick = 6,
-    RecordingStart = 7
+    RecordingStart = 7,
+    RecordingResult = 8
 }

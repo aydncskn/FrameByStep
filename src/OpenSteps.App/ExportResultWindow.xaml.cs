@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using OpenSteps.Core.Services;
 
@@ -21,6 +23,31 @@ public partial class ExportResultWindow : Window
         WarningsCount.Text = result.Warnings.Count == 0
             ? string.Empty
             : $"({result.Warnings.Count})";
+    }
+
+    private void OpenFile_Click(object sender, RoutedEventArgs e)
+    {
+        var path = _result.SingleHtmlPath;
+        var extension = Path.GetExtension(path);
+        if (!(string.Equals(extension, ".html", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(extension, ".htm", StringComparison.OrdinalIgnoreCase))
+            || !File.Exists(path))
+        {
+            OpenFileError.Visibility = Visibility.Visible;
+            return;
+        }
+
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            OpenFileError.Visibility = Visibility.Visible;
+            return;
+        }
+
+        DialogResult = true;
     }
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)

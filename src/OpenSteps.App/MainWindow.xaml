@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Language="{DynamicResource Loc.Culture}"
-        Title="FrameByStep" Height="76" Width="780" MinHeight="76" MinWidth="780"
+        Title="FrameByStep" Height="76" Width="738" MinHeight="76" MinWidth="738"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
         Background="Transparent" Topmost="True">
     <Window.Resources>
@@ -126,7 +126,7 @@
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="1"
                 CornerRadius="14"
-                Padding="10,8">
+                Padding="10,7">
             <Border.Effect>
                 <DropShadowEffect Color="#1F2937" BlurRadius="28" ShadowDepth="4" Opacity="0.18" />
             </Border.Effect>
@@ -170,12 +170,13 @@
 
                 <Rectangle Style="{StaticResource Divider}" />
 
-                <!--  Record / Pause / Stop / Test  -->
+                <!--  Record / Pause / Stop  -->
                 <Button x:Name="StartRecordingButton"
-                        Content="&#xE7C8;"
                         ToolTip="{DynamicResource Loc.StartRecording}" AutomationProperties.Name="{DynamicResource Loc.StartRecording}"
                         Click="StartRecording_Click"
-                        Style="{StaticResource PrimaryPillIconButton}" />
+                        Style="{StaticResource PrimaryPillIconButton}">
+                    <Ellipse Width="10" Height="10" Fill="{StaticResource TextInverseBrush}" />
+                </Button>
                 <Button x:Name="PauseRecordingButton"
                         Content="&#xE769;"
                         ToolTip="{DynamicResource Loc.PauseRecording}" AutomationProperties.Name="{DynamicResource Loc.PauseRecording}"
@@ -190,16 +191,11 @@
                         Style="{StaticResource DangerPillIconButton}"
                         Margin="8,0,0,0"
                         Visibility="Collapsed" />
-                <Button Content="&#xE722;"
-                        ToolTip="{DynamicResource Loc.CaptureTestStep}" AutomationProperties.Name="{DynamicResource Loc.CaptureTestStep}"
-                        Click="CaptureTestStep_Click"
-                        Style="{StaticResource PillIconButton}"
-                        Margin="8,0,0,0" />
                 <Button Content="&#xE8B7;"
                         ToolTip="{DynamicResource Loc.SavedGuides}" AutomationProperties.Name="{DynamicResource Loc.SavedGuides}"
                         Click="OpenPreviousSession_Click"
                         Style="{StaticResource PillIconButton}"
-                        Margin="2,0,0,0" />
+                        Margin="8,0,0,0" />
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Rectangle Style="{StaticResource Divider}" Margin="4,0,8,0" />

@@ -33,11 +33,10 @@ public sealed class SingleHtmlExporter
         cancellationToken.ThrowIfCancellationRequested();
         var steps = new List<ExportStep>();
         var warnings = new List<string>();
-        for (var i = 0; i < session.Steps.Count; i++)
+        foreach (var step in session.Steps.OrderBy(step => step.ActionType == StepActionType.RecordingResult))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var step = session.Steps[i];
-            var number = i + 1;
+            var number = steps.Count + 1;
             var title = string.IsNullOrWhiteSpace(step.DisplayTitle) ? viewerText.Format("StepNumber", number) : step.DisplayTitle;
             var description = string.IsNullOrWhiteSpace(step.UserDescription)
                 ? title
@@ -57,7 +56,15 @@ public sealed class SingleHtmlExporter
                 }
             }
 
-            steps.Add(new ExportStep(number, description, imageSource));
+            ClickPosition? click = null;
+            if (imageSource is not null && step.AnimateClick
+                && step.ScreenshotWidth is > 0 and var width && step.ScreenshotHeight is > 0 and var height
+                && step.LocalClickX is >= 0 and var x && x < width
+                && step.LocalClickY is >= 0 and var y && y < height)
+            {
+                click = new ClickPosition((double)x / width, (double)y / height);
+            }
+            steps.Add(new ExportStep(number, description, imageSource, click));
         }
 
         using var stream = typeof(SingleHtmlExporter).Assembly.GetManifestResourceStream("OpenSteps.SingleHtmlViewer.html")!;
@@ -100,5 +107,7 @@ public sealed class SingleHtmlExporter
         };
     }
 
-    private sealed record ExportStep(int Number, string Description, string? Src);
+    private sealed record ExportStep(int Number, string Description, string? Src, ClickPosition? Click);
+
+    private sealed record ClickPosition(double X, double Y);
 }

@@ -35,6 +35,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private readonly RecordingWorkTracker _recordingWork = new();
     private RecordingIslandWindow? _recordingIsland;
     private Task _recordingTail = Task.CompletedTask;
+    private int _recordingInitialStepCount;
     private readonly DispatcherTimer _recordingStatusTimer;
 
     private RecordingSession _session = new();
@@ -48,6 +49,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private WinForms.ToolStripMenuItem? _trayPauseItem;
     private WinForms.ToolStripMenuItem? _trayShowItem;
     private bool _isRecording;
+    private bool _isClosingAfterExport;
     private bool _isPaused;
     private bool _hasSavedStoppedSession;
     private DateTimeOffset _recordingStartedAt;
@@ -212,21 +214,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         await StopRecordingAsync();
     }
 
-    private async void CaptureTestStep_Click(object sender, RoutedEventArgs e)
-    {
-        if (!_isRecording)
-        {
-            EnsureSession();
-        }
-
-        var point = GetTestCapturePoint();
-        var target = _clickTargetClassifier.ClassifyPoint(point.X, point.Y, GetOpenStepsWindowHandles());
-        using var frame = CapturePointerFrame(target, target.RootHwnd, requirePointInWindow: true, out var error);
-        var snapshot = new PointerSnapshot(target, frame, error);
-        await CaptureStepAsync(snapshot, new ClickCapturedEventArgs(snapshot));
-        ShowSessionEditor();
-    }
-
     private async Task StartRecordingAsync(bool continueCurrentSession = false)
     {
         if (_isRecording || _recordingWork.IsStopping)
@@ -246,6 +233,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         StopHooks();
         _recordingTail = Task.CompletedTask;
+        _recordingInitialStepCount = Steps.Count;
         _isRecording = true;
         _isPaused = false;
 
@@ -255,27 +243,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _recordingStatusTimer.Start();
             RefreshRecordingStatus();
 
-            var startPoint = PointToScreen(new System.Windows.Point(ActualWidth / 2, ActualHeight / 2));
             Hide();
-            if (_screenshotCaptureTargetStep is null)
-            {
-                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
-                var foreground = _activeWindowService.GetForegroundWindowHandle();
-                if (NativeMethodsForApp.IsCurrentProcessWindow(foreground))
-                {
-                    foreground = IntPtr.Zero;
-                }
-
-                var x = (int)startPoint.X;
-                var y = (int)startPoint.Y;
-                var target = new ClickTargetInfo { X = x, Y = y, RootHwnd = foreground };
-                var frame = CapturePointerFrame(target, foreground, requirePointInWindow: false, out var error);
-                QueueRecordingWork(async () =>
-                {
-                    using var initialFrame = frame;
-                    await CaptureStepAsync(new PointerSnapshot(target, initialFrame, error), null);
-                });
-            }
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
 
             _mouseHook = new GlobalMouseHook(CapturePointerSnapshot);
             _mouseHook.ClickCaptured += MouseHook_ClickCaptured;
@@ -397,29 +366,30 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         });
     }
 
-    private async Task CaptureStepAsync(PointerSnapshot snapshot, ClickCapturedEventArgs? click)
+    private async Task CaptureStepAsync(PointerSnapshot snapshot, ClickCapturedEventArgs click)
     {
         EnsureSession();
         var target = snapshot.Target;
         var step = new RecordedStep
         {
             Index = Steps.Count + 1,
-            ActionType = click?.ActionType ?? StepActionType.RecordingStart,
-            MouseButton = click?.MouseButton,
-            ClickCount = click?.ClickCount ?? 0,
-            DoubleClickDetectionReason = click?.DoubleClickDetectionReason,
+            ActionType = click.ActionType,
+            MouseButton = click.MouseButton,
+            ClickCount = click.ClickCount,
+            DoubleClickDetectionReason = click.DoubleClickDetectionReason,
+            AnimateClick = true,
             ClickX = target.X,
             ClickY = target.Y,
             VirtualScreenBounds = GetVirtualScreenBounds(),
             ProcessDpiAwareness = _dpiAwarenessService.GetCurrentThreadAwareness()
         };
 
-        await ApplyPointerMetadataAsync(step, target, includeElement: click is not null);
+        await ApplyPointerMetadataAsync(step, target, includeElement: true);
         var title = _titleGenerator.GenerateWithReason(step);
         step.GeneratedTitle = title.Title;
         step.GeneratedTitleReason = title.Reason;
         step.UserTitle = step.GeneratedTitle;
-        await SavePointerScreenshotAsync(step, snapshot, $"step-{step.Index:000}.png", drawHighlight: click is not null);
+        await SavePointerScreenshotAsync(step, snapshot, $"step-{step.Index:000}-{step.Id:N}.png", drawHighlight: false);
         AppendRecordedStep(step);
     }
 
@@ -597,7 +567,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         try
         {
-            var screenshot = await CaptureWithoutIslandAsync(() => _screenshotService.CaptureAsync(GetSessionImagesDirectory(), $"step-{step.Index:000}-{suffix}.png", captureX, captureY, ScreenshotMode, drawHighlight));
+            var screenshot = await CaptureWithoutIslandAsync(() => _screenshotService.CaptureAsync(GetSessionImagesDirectory(), $"step-{step.Index:000}-{step.Id:N}-{suffix}.png", captureX, captureY, ScreenshotMode, drawHighlight));
             ApplyScreenshotResult(step, screenshot);
             step.ScreenshotCaptured = true;
         }
@@ -625,7 +595,31 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _recordingIsland?.Hide();
         try
         {
+            var result = wasCapturingExistingStep ? null : await CaptureRecordingResultAsync();
+            using var resultFrame = result?.Frame;
             await _recordingWork.DrainAsync();
+            if (result is not null && Steps.Count > _recordingInitialStepCount)
+            {
+                foreach (var previous in Steps.Where(step => step.ActionType == StepActionType.RecordingResult).ToArray())
+                {
+                    Steps.Remove(previous);
+                }
+
+                if (resultFrame is not null)
+                {
+                    var step = new RecordedStep
+                    {
+                        ActionType = StepActionType.RecordingResult,
+                        ClickCount = 0,
+                        GeneratedTitle = Text.Get("ActionRecordingResult")
+                    };
+                    await SavePointerScreenshotAsync(step, result, $"result-{step.Id:N}.png", drawHighlight: false);
+                    if (step.ScreenshotCaptured)
+                    {
+                        AppendRecordedStep(step);
+                    }
+                }
+            }
             await SaveSessionAsync(showMessage: false);
             _hasSavedStoppedSession = true;
             CloseRecordingIsland();
@@ -655,6 +649,27 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    private async Task<PointerSnapshot> CaptureRecordingResultAsync()
+    {
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+        var active = _activeWindowService.Capture();
+        var window = IntPtr.Zero;
+        var point = WinForms.Cursor.Position;
+        if (!NativeMethodsForApp.IsCurrentProcessWindow(active.Handle)
+            && _clickTargetClassifier.ClassifyWindow(active.Handle, GetOpenStepsWindowHandles()).Classification == ClickClassification.RecordableAppWindow)
+        {
+            window = active.Handle;
+            if (active.Bounds is { } bounds)
+            {
+                point = new System.Drawing.Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
+            }
+        }
+
+        var target = new ClickTargetInfo { X = point.X, Y = point.Y, RootHwnd = window };
+        var frame = CapturePointerFrame(target, window, requirePointInWindow: false, out var error);
+        return new PointerSnapshot(target, frame, error);
+    }
+
     internal Task ExportGuideFromEditorAsync() => ExportGuideAsync(_editorWindow ?? (Window)this);
 
     private async Task ExportGuideAsync(Window owner)
@@ -673,13 +688,25 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
+        await ExportGuideToFileAsync(owner, dialog.FileName);
+    }
+
+    private async Task ExportGuideToFileAsync(Window owner, string path)
+    {
         try
         {
             SyncSessionOrder();
             _session.Title = GetCurrentSessionTitle();
             await SaveSessionAsync(showMessage: false);
-            var result = await _singleHtmlExporter.ExportAsync(_session, dialog.FileName, Text, CancellationToken.None);
-            new ExportResultWindow(result) { Owner = owner }.ShowDialog();
+            var result = await _singleHtmlExporter.ExportAsync(_session, path, Text, CancellationToken.None);
+            var resultWindow = new ExportResultWindow(result) { Owner = owner };
+            if (resultWindow.ShowDialog() == true)
+            {
+                _isClosingAfterExport = true;
+                await _saveLock.WaitAsync();
+                _saveLock.Release();
+                System.Windows.Application.Current.Shutdown();
+            }
         }
         catch (Exception ex)
         {
@@ -724,6 +751,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     internal async Task AutosaveSessionFromEditorAsync()
     {
+        if (_isClosingAfterExport)
+        {
+            return;
+        }
+
         await SaveSessionAsync(showMessage: false, refreshStepViews: false);
     }
 
@@ -1039,6 +1071,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         step.EditedScreenshotPath = null;
         step.EditedScreenshotRelativePath = null;
         step.Redactions.Clear();
+        step.AnimateClick = false;
         step.ScreenshotCaptured = true;
         step.ScreenshotWidth = source.PixelWidth;
         step.ScreenshotHeight = source.PixelHeight;
@@ -1092,6 +1125,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             step.EditedScreenshotPath = null;
             step.EditedScreenshotRelativePath = null;
             step.Redactions.Clear();
+            if (step.AnimateClick)
+            {
+                step.LocalClickX -= cropRect.X;
+                step.LocalClickY -= cropRect.Y;
+            }
             step.ScreenshotCaptured = true;
             step.ScreenshotWidth = cropped.PixelWidth;
             step.ScreenshotHeight = cropped.PixelHeight;
@@ -1133,7 +1171,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 step.UserTitle = title.Title;
             }
 
-            await SavePointerScreenshotAsync(step, snapshot, $"step-{step.Index:000}-manual.png", drawHighlight: true);
+            step.AnimateClick = false;
+            await SavePointerScreenshotAsync(step, snapshot, $"step-{step.Index:000}-{step.Id:N}-manual.png", drawHighlight: true);
             SyncSessionOrder();
             await SaveSessionAsync(showMessage: false);
         }
@@ -1193,7 +1232,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _trayIcon = null;
         }
 
-        if (Steps.Count > 0)
+        if (!_isClosingAfterExport && Steps.Count > 0)
         {
             try
             {
@@ -1286,7 +1325,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             _editorWindow = null;
         }
 
-        if (!_isRecording)
+        if (!_isRecording && !_isClosingAfterExport)
         {
             Close();
         }
@@ -1591,17 +1630,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private bool ContainsMainWindowPoint(int x, int y)
-    {
-        if (!IsVisible || WindowState == WindowState.Minimized)
-        {
-            return false;
-        }
-
-        var point = PointFromScreen(new System.Windows.Point(x, y));
-        return point.X >= 0 && point.Y >= 0 && point.X <= ActualWidth && point.Y <= ActualHeight;
-    }
-
     private IReadOnlySet<IntPtr> GetOpenStepsWindowHandles()
     {
         var handles = new HashSet<IntPtr>();
@@ -1639,29 +1667,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Top = area.Bottom - height - 24;
     }
 
-    private (int X, int Y) GetTestCapturePoint()
-    {
-        var area = WinForms.Screen.PrimaryScreen?.WorkingArea ?? WinForms.SystemInformation.WorkingArea;
-        var candidates = new[]
-        {
-            (area.Left + area.Width / 2, area.Top + area.Height / 2),
-            (area.Left + area.Width / 4, area.Top + area.Height / 2),
-            (area.Left + area.Width * 3 / 4, area.Top + area.Height / 2),
-            (area.Left + area.Width / 2, area.Top + area.Height / 4),
-            (area.Left + area.Width / 2, area.Top + area.Height * 3 / 4)
-        };
-
-        foreach (var candidate in candidates)
-        {
-            if (!ContainsMainWindowPoint(candidate.Item1, candidate.Item2))
-            {
-                return candidate;
-            }
-        }
-
-        return (area.Left + 20, area.Top + 20);
-    }
-
     private bool ShouldIgnoreKeyboard()
     {
         return NativeMethodsForApp.IsCurrentProcessWindow(NativeMethodsForApp.GetForegroundWindow());
@@ -1684,7 +1689,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private static void ApplyScreenshotResult(RecordedStep step, ScreenshotCaptureResult screenshot)
     {
         step.ScreenshotPath = screenshot.FilePath;
-        step.ScreenshotRelativePath = null;
+        step.ScreenshotRelativePath = Path.Combine("images", Path.GetFileName(screenshot.FilePath)).Replace('\\', '/');
         step.EditedScreenshotPath = null;
         step.EditedScreenshotRelativePath = null;
         step.Redactions.Clear();

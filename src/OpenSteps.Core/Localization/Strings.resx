@@ -21,7 +21,6 @@
   <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="CaptureModeHint" xml:space="preserve"><value>Active monitor captures the monitor containing the click. Full desktop captures all visible monitors. Active window captures the foreground window when possible and falls back to full desktop if needed.</value></data>
   <data name="CaptureNewScreenshot" xml:space="preserve"><value>Capture new screenshot for this step</value></data>
-  <data name="CaptureTestStep" xml:space="preserve"><value>Capture test step</value></data>
   <data name="Capture" xml:space="preserve"><value>Capture</value></data>
   <data name="ChooseScreenshot" xml:space="preserve"><value>Choose replacement screenshot</value></data>
   <data name="Circle" xml:space="preserve"><value>Circle</value></data>
@@ -75,6 +74,7 @@
   <data name="HtmlMissingScreenshot" xml:space="preserve"><value>Step {0} screenshot was missing and was skipped.</value></data>
   <data name="HtmlMissingThumbnail" xml:space="preserve"><value>No image</value></data>
   <data name="HtmlNext" xml:space="preserve"><value>Next</value></data>
+  <data name="HtmlGuideCompleted" xml:space="preserve"><value>Guide completed</value></data>
   <data name="HtmlNoScript" xml:space="preserve"><value>Enable JavaScript in your browser to view the steps. No internet connection is required.</value></data>
   <data name="HtmlNoSteps" xml:space="preserve"><value>There are no steps in this recording.</value></data>
   <data name="HtmlOpenList" xml:space="preserve"><value>Open step list</value></data>
@@ -111,6 +111,8 @@
   <data name="NumberMarker" xml:space="preserve"><value>Place numbered marker</value></data>
   <data name="Ok" xml:space="preserve"><value>OK</value></data>
   <data name="OpenFolder" xml:space="preserve"><value>Open folder</value></data>
+  <data name="OpenExportedFile" xml:space="preserve"><value>Open file</value></data>
+  <data name="OpenExportedFileFailed" xml:space="preserve"><value>The HTML file could not be opened. Check that the file is still in the folder and try again.</value></data>
   <data name="OpenSessionsFolder" xml:space="preserve"><value>Open sessions folder</value></data>
   <data name="PasteScreenshotFailed" xml:space="preserve"><value>Screenshot could not be pasted:&#10;{0}</value></data>
   <data name="PasteScreenshot" xml:space="preserve"><value>Paste replacement screenshot</value></data>
@@ -173,4 +175,8 @@
   <data name="CapturingMode" xml:space="preserve"><value>Capturing: {0}</value></data>
   <data name="CapturedSummary" xml:space="preserve"><value>{0} captured · Local session folder: {1}</value></data>
   <data name="ActionRecordingStart" xml:space="preserve"><value>Recording started</value></data>
+  <data name="ActionRecordingResult" xml:space="preserve"><value>Result</value></data>
+  <data name="HtmlMoreOptions" xml:space="preserve"><value>More options</value></data>
+  <data name="HtmlExitSlideshow" xml:space="preserve"><value>Exit slideshow</value></data>
+  <data name="HtmlSlideExit" xml:space="preserve"><value>Exit</value></data>
 </root>
