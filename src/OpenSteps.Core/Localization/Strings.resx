@@ -55,8 +55,7 @@
   <data name="GuideTitleFallback" xml:space="preserve"><value>FrameByStep Guide</value></data>
   <data name="GuideTitle" xml:space="preserve"><value>Guide title</value></data>
   <data name="Highlight" xml:space="preserve"><value>Highlight</value></data>
-  <data name="HtmlArrowHint" xml:space="preserve"><value>Use the arrow keys to navigate</value></data>
-  <data name="HtmlCloseList" xml:space="preserve"><value>Close step list</value></data>
+  <data name="HtmlNextHint" xml:space="preserve"><value>Press → to continue</value></data>
   <data name="HtmlExitFullscreen" xml:space="preserve"><value>Exit full screen</value></data>
   <data name="HtmlFile" xml:space="preserve"><value>HTML file</value></data>
   <data name="HtmlFitTitle" xml:space="preserve"><value>Fit to screen</value></data>
@@ -65,11 +64,10 @@
   <data name="HtmlFullscreen" xml:space="preserve"><value>Full screen</value></data>
   <data name="HtmlGuideReady" xml:space="preserve"><value>Your HTML guide is ready.</value></data>
   <data name="HtmlHelpHeading" xml:space="preserve"><value>Navigating the recording</value></data>
-  <data name="HtmlHelpNavigation" xml:space="preserve"><value>Use Previous and Next, the step list or the ← and → arrow keys. Home goes to the first step and End goes to the last.</value></data>
+  <data name="HtmlHelpNavigation" xml:space="preserve"><value>Use ← and → or the Previous and Next buttons to move between steps. Select Steps to open the step list. Home goes to the first step and End goes to the last.</value></data>
   <data name="HtmlHelpOffline" xml:space="preserve"><value>Descriptions come from the FrameByStep recording. This file works offline.</value></data>
-  <data name="HtmlHelpZoom" xml:space="preserve"><value>Click the image or use + and − to zoom. Fit and Esc fit the image to the screen. You can also press F11 for browser full screen.</value></data>
+  <data name="HtmlHelpZoom" xml:space="preserve"><value>Click the image or use the zoom controls in the ⋯ menu. Fit and Esc fit the image to the screen. You can also press F11 for browser full screen.</value></data>
   <data name="HtmlHelp" xml:space="preserve"><value>Help</value></data>
-  <data name="HtmlImageZoom" xml:space="preserve"><value>Image zoom</value></data>
   <data name="HtmlMissingImage" xml:space="preserve"><value>No screenshot for this step</value></data>
   <data name="HtmlMissingScreenshot" xml:space="preserve"><value>Step {0} screenshot was missing and was skipped.</value></data>
   <data name="HtmlMissingThumbnail" xml:space="preserve"><value>No image</value></data>
@@ -77,17 +75,15 @@
   <data name="HtmlGuideCompleted" xml:space="preserve"><value>Guide completed</value></data>
   <data name="HtmlNoScript" xml:space="preserve"><value>Enable JavaScript in your browser to view the steps. No internet connection is required.</value></data>
   <data name="HtmlNoSteps" xml:space="preserve"><value>There are no steps in this recording.</value></data>
-  <data name="HtmlOpenList" xml:space="preserve"><value>Open step list</value></data>
   <data name="HtmlPrevious" xml:space="preserve"><value>Previous</value></data>
   <data name="HtmlRecordedSteps" xml:space="preserve"><value>Recorded steps</value></data>
-  <data name="HtmlSlideshow" xml:space="preserve"><value>Slideshow</value></data>
-  <data name="HtmlStartSlideshow" xml:space="preserve"><value>Start slideshow</value></data>
   <data name="HtmlStepCard" xml:space="preserve"><value>Step {0}</value></data>
   <data name="HtmlStepCounter" xml:space="preserve"><value>Step {0} / {1}</value></data>
   <data name="HtmlStepImageAlt" xml:space="preserve"><value>Screenshot for step {0}</value></data>
   <data name="HtmlStepList" xml:space="preserve"><value>Step list</value></data>
   <data name="HtmlStepScreenshot" xml:space="preserve"><value>Step screenshot</value></data>
   <data name="HtmlSteps" xml:space="preserve"><value>Steps ({0})</value></data>
+  <data name="HtmlStepsButton" xml:space="preserve"><value>Steps</value></data>
   <data name="HtmlZoomIn" xml:space="preserve"><value>Zoom in</value></data>
   <data name="HtmlZoomOut" xml:space="preserve"><value>Zoom out</value></data>
   <data name="ImageFiles" xml:space="preserve"><value>Image files</value></data>
@@ -177,6 +173,4 @@
   <data name="ActionRecordingStart" xml:space="preserve"><value>Recording started</value></data>
   <data name="ActionRecordingResult" xml:space="preserve"><value>Result</value></data>
   <data name="HtmlMoreOptions" xml:space="preserve"><value>More options</value></data>
-  <data name="HtmlExitSlideshow" xml:space="preserve"><value>Exit slideshow</value></data>
-  <data name="HtmlSlideExit" xml:space="preserve"><value>Exit</value></data>
 </root>

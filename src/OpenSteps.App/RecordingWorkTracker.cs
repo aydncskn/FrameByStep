@@ -38,7 +38,10 @@ internal sealed class RecordingWorkTracker
     {
         while (_pending.Count > 0)
         {
-            await Task.WhenAll(_pending.ToArray());
+            var batch = _pending.ToArray();
+            await Task.WhenAll(batch);
+            // A finished capture can still be waiting for its tracking continuation on the dispatcher.
+            _pending.ExceptWith(batch);
         }
     }
 }

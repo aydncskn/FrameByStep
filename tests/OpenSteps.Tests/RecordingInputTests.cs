@@ -68,6 +68,17 @@ public sealed class RecordingInputTests
     }
 
     [Theory]
+    [InlineData(0x25)]
+    [InlineData(0x26)]
+    [InlineData(0x27)]
+    [InlineData(0x28)]
+    public void ArrowKeys_ProduceNoAction(int virtualKey)
+    {
+        Assert.Null(GlobalKeyboardHook.ClassifyKey(virtualKey, ctrl: false));
+        Assert.Null(GlobalKeyboardHook.ClassifyKey(virtualKey, ctrl: true));
+    }
+
+    [Theory]
     [InlineData(0x09, "Tab")]
     [InlineData(0x0D, "Enter")]
     public void SpecialKeys_ProduceActions(int virtualKey, string key)

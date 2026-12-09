@@ -6,7 +6,7 @@
 
 FrameByStep, ekran görüntüleri ve tıklamalarla adım adım rehber hazırlayan açık kaynaklı bir Windows uygulamasıdır. Paylaştığınız rehber Edge veya Chrome’da çevrimdışı açılır.
 
-[**Windows için indir**](https://github.com/aydncskn/FrameByStep/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P25S9LVZ7PW) · [Sürüm notları](docs/releases/v2.0.0.md) · [Geri bildirim](mailto:framebystep.feedback@outlook.com)
+[**Windows için indir**](https://github.com/aydncskn/FrameByStep/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P25S9LVZ7PW) · [Sürüm notları](docs/releases/v2.0.1.md) · [Geri bildirim](mailto:framebystep.feedback@outlook.com)
 
 <p align="center">
   <a href="img/current/html-guide.png"><img src="img/current/html-guide.png" alt="FrameByStep HTML rehberinde adım listesi, Not Defteri’ndeki örnek iş akışı ve gezinme düğmeleri" /></a>
@@ -67,11 +67,11 @@ Kaydettiğiniz `.html` dosyası ekran görüntülerini, açıklamaları ve gör�
 
 | HTML görüntüleyicisinde | Kullanım |
 | --- | --- |
-| Adım listesi ve küçük önizlemeler | İstediğiniz adıma doğrudan geçin; listeyi gizleyip açın. |
-| Önceki / Sonraki | Düğmelerle veya klavyenin `←` / `→` tuşlarıyla ilerleyin. |
+| Adım listesi ve küçük önizlemeler | Alt banttaki **Adımlar** düğmesiyle listeyi açıp istediğiniz adıma geçin. |
+| Önceki / Sonraki | Klavyenin `←` / `→` tuşlarıyla veya alt banttaki düğmelerle adımlar arasında gezinin. |
 | İlk / son adım | `Home` / `End` tuşlarını kullanın. |
-| Yakınlaştırma ve sığdırma | Görüntünün ayrıntılarını inceleyin, ardından ekrana sığdırın. |
-| Tam ekran ve slayt gösterisi | Rehberi sunum şeklinde, adımları elle ilerleterek gösterin. |
+| Yakınlaştırma ve sığdırma | `⋯` menüsünden yakınlaştırın, ardından **Sığdır** düğmesiyle görüntüyü ekrana sığdırın. |
+| Tam ekran | Alt banttaki **Tam ekran** düğmesiyle rehberi tam ekranda açın. |
 
 ## Yerel kayıt ve gizlilik
 

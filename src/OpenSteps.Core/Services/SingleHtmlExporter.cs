@@ -79,8 +79,6 @@ public sealed class SingleHtmlExporter
             stepCounter = viewerText.Get("HtmlStepCounter"),
             stepImageAlt = viewerText.Get("HtmlStepImageAlt"),
             missingThumbnail = viewerText.Get("HtmlMissingThumbnail"),
-            missingImage = viewerText.Get("HtmlMissingImage"),
-            fit = viewerText.Get("HtmlFit"),
             fullscreen = viewerText.Get("HtmlFullscreen"),
             exitFullscreen = viewerText.Get("HtmlExitFullscreen")
         };

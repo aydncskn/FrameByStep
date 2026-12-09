@@ -36,6 +36,35 @@ public sealed class RecordingWorkTrackerTests
     }
 
     [Fact]
+    public async Task Drain_CompletesWhenCaptureFinishedBeforeDispatcherCleanup()
+    {
+        var check = Task.Run(async () =>
+        {
+            var capture = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var work = new RecordingWorkTracker();
+            var context = new PausedDispatcherContext();
+            Task tracked;
+            SynchronizationContext.SetSynchronizationContext(context);
+            try
+            {
+                tracked = work.TrackAsync(() => capture.Task);
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(null);
+            }
+
+            capture.SetResult();
+            await work.DrainAsync();
+            Assert.False(tracked.IsCompleted);
+            await context.ResumeAsync();
+            await tracked;
+        });
+
+        await check.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task FailedCapture_DoesNotRemainPendingForNextRecording()
     {
         var work = new RecordingWorkTracker();
@@ -45,5 +74,15 @@ public sealed class RecordingWorkTrackerTests
         await work.TrackAsync(() => { completed = true; return Task.CompletedTask; });
         await work.DrainAsync();
         Assert.True(completed);
+    }
+
+    private sealed class PausedDispatcherContext : SynchronizationContext
+    {
+        private readonly TaskCompletionSource<Action> _queued = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override void Post(SendOrPostCallback callback, object? state) =>
+            _queued.SetResult(() => callback(state));
+
+        internal async Task ResumeAsync() => (await _queued.Task)();
     }
 }

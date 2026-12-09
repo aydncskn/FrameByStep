@@ -55,8 +55,7 @@
   <data name="GuideTitleFallback" xml:space="preserve"><value>FrameByStep Rehberi</value></data>
   <data name="GuideTitle" xml:space="preserve"><value>Rehber başlığı</value></data>
   <data name="Highlight" xml:space="preserve"><value>Vurgula</value></data>
-  <data name="HtmlArrowHint" xml:space="preserve"><value>tuşları ile gezinebilirsiniz</value></data>
-  <data name="HtmlCloseList" xml:space="preserve"><value>Adım listesini kapat</value></data>
+  <data name="HtmlNextHint" xml:space="preserve"><value>İlerlemek için → tuşuna basın</value></data>
   <data name="HtmlExitFullscreen" xml:space="preserve"><value>Tam ekrandan çık</value></data>
   <data name="HtmlFile" xml:space="preserve"><value>HTML dosyası</value></data>
   <data name="HtmlFitTitle" xml:space="preserve"><value>Ekrana sığdır</value></data>
@@ -65,11 +64,10 @@
   <data name="HtmlFullscreen" xml:space="preserve"><value>Tam ekran</value></data>
   <data name="HtmlGuideReady" xml:space="preserve"><value>HTML rehberiniz hazır.</value></data>
   <data name="HtmlHelpHeading" xml:space="preserve"><value>Kayıtta gezinme</value></data>
-  <data name="HtmlHelpNavigation" xml:space="preserve"><value>Önceki / Sonraki düğmeleri, sol taraftaki adımlar veya klavyenin ← / → tuşlarını kullanın. Home ilk, End son adıma gider.</value></data>
+  <data name="HtmlHelpNavigation" xml:space="preserve"><value>Adımlar arasında geçmek için ← ve → tuşlarını veya Önceki ve Sonraki düğmelerini kullanın. Adım listesini açmak için Adımlar düğmesine basın. Home ilk, End son adıma gider.</value></data>
   <data name="HtmlHelpOffline" xml:space="preserve"><value>Açıklamalar FrameByStep kaydından alınmıştır. Bu dosya internet bağlantısı olmadan çalışır.</value></data>
-  <data name="HtmlHelpZoom" xml:space="preserve"><value>Görsele tıklayarak veya + / − ile yakınlaştırın. Sığdır düğmesi ve Esc tuşu görseli ekrana sığdırır. Tam ekran için tarayıcınızın F11 tuşunu da kullanabilirsiniz.</value></data>
+  <data name="HtmlHelpZoom" xml:space="preserve"><value>Görsele tıklayarak veya ⋯ menüsündeki düğmelerle yakınlaştırın. Sığdır düğmesi ve Esc tuşu görseli ekrana sığdırır. Tam ekran için tarayıcınızın F11 tuşunu da kullanabilirsiniz.</value></data>
   <data name="HtmlHelp" xml:space="preserve"><value>Kullanım bilgisi</value></data>
-  <data name="HtmlImageZoom" xml:space="preserve"><value>Görsel yakınlaştırma</value></data>
   <data name="HtmlMissingImage" xml:space="preserve"><value>Bu adımda ekran görüntüsü yok</value></data>
   <data name="HtmlMissingScreenshot" xml:space="preserve"><value>{0}. adımın ekran görüntüsü bulunamadığı için atlandı.</value></data>
   <data name="HtmlMissingThumbnail" xml:space="preserve"><value>Görsel yok</value></data>
@@ -77,17 +75,15 @@
   <data name="HtmlGuideCompleted" xml:space="preserve"><value>Rehber tamamlandı</value></data>
   <data name="HtmlNoScript" xml:space="preserve"><value>Adımları görüntülemek için tarayıcınızda JavaScript etkin olmalıdır. İnternet bağlantısı gerekmez.</value></data>
   <data name="HtmlNoSteps" xml:space="preserve"><value>Bu kayıtta adım bulunmuyor.</value></data>
-  <data name="HtmlOpenList" xml:space="preserve"><value>Adım listesini aç</value></data>
   <data name="HtmlPrevious" xml:space="preserve"><value>Önceki</value></data>
   <data name="HtmlRecordedSteps" xml:space="preserve"><value>Kaydedilen adımlar</value></data>
-  <data name="HtmlSlideshow" xml:space="preserve"><value>Slayt gösterisi</value></data>
-  <data name="HtmlStartSlideshow" xml:space="preserve"><value>Slayt gösterisini başlat</value></data>
   <data name="HtmlStepCard" xml:space="preserve"><value>{0}. Adım</value></data>
   <data name="HtmlStepCounter" xml:space="preserve"><value>Adım {0} / {1}</value></data>
   <data name="HtmlStepImageAlt" xml:space="preserve"><value>Adım {0} ekran görüntüsü</value></data>
   <data name="HtmlStepList" xml:space="preserve"><value>Adım listesi</value></data>
   <data name="HtmlStepScreenshot" xml:space="preserve"><value>Adım ekran görüntüsü</value></data>
   <data name="HtmlSteps" xml:space="preserve"><value>Adımlar ({0})</value></data>
+  <data name="HtmlStepsButton" xml:space="preserve"><value>Adımlar</value></data>
   <data name="HtmlZoomIn" xml:space="preserve"><value>Yakınlaştır</value></data>
   <data name="HtmlZoomOut" xml:space="preserve"><value>Uzaklaştır</value></data>
   <data name="ImageFiles" xml:space="preserve"><value>Görsel dosyaları</value></data>
@@ -177,6 +173,4 @@
   <data name="ActionRecordingStart" xml:space="preserve"><value>Kayıt başlangıcı</value></data>
   <data name="ActionRecordingResult" xml:space="preserve"><value>Sonuç</value></data>
   <data name="HtmlMoreOptions" xml:space="preserve"><value>Diğer seçenekler</value></data>
-  <data name="HtmlExitSlideshow" xml:space="preserve"><value>Slayt gösterisinden çık</value></data>
-  <data name="HtmlSlideExit" xml:space="preserve"><value>Çık</value></data>
 </root>
