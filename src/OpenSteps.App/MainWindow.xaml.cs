@@ -384,12 +384,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             ProcessDpiAwareness = _dpiAwarenessService.GetCurrentThreadAwareness()
         };
 
-        await ApplyPointerMetadataAsync(step, target, includeElement: true);
+        await Task.WhenAll(
+            ApplyPointerMetadataAsync(step, target, includeElement: true),
+            SavePointerScreenshotAsync(step, snapshot, $"step-{step.Index:000}-{step.Id:N}.png", drawHighlight: false));
         var title = _titleGenerator.GenerateWithReason(step);
         step.GeneratedTitle = title.Title;
         step.GeneratedTitleReason = title.Reason;
         step.UserTitle = step.GeneratedTitle;
-        await SavePointerScreenshotAsync(step, snapshot, $"step-{step.Index:000}-{step.Id:N}.png", drawHighlight: false);
         AppendRecordedStep(step);
     }
 

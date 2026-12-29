@@ -13,6 +13,34 @@ public sealed class SingleHtmlExporterTests : IDisposable
     private readonly string _temp = Path.Combine(Path.GetTempPath(), "OpenSteps.Tests", Guid.NewGuid().ToString("N"));
 
     [Fact]
+    public async Task SingleHtml_StreamsLargeImagesWithoutIntermediateBase64Padding()
+    {
+        var bytes = new byte[200_003];
+        new Random(42).NextBytes(bytes);
+        var image = await WriteImageAsync("large.png", Convert.ToBase64String(bytes));
+        var session = new RecordingSession { Steps = [new RecordedStep { ScreenshotPath = image }] };
+
+        var result = await ExportDirectAsync(session);
+
+        Assert.Equal(bytes, Assert.Single(ReadEmbeddedImages(await File.ReadAllTextAsync(result.SingleHtmlPath))));
+    }
+
+    [Fact]
+    public async Task SingleHtml_FailedImageReadPreservesPreviousGuideAndRemovesTemporaryFile()
+    {
+        var image = await WriteImageAsync("locked.png", OriginalPng);
+        var previous = await ExportDirectAsync(new RecordingSession());
+        var original = await File.ReadAllBytesAsync(previous.SingleHtmlPath);
+        using var locked = File.Open(image, FileMode.Open, FileAccess.Read, FileShare.None);
+        var session = new RecordingSession { Steps = [new RecordedStep { ScreenshotPath = image }] };
+
+        await Assert.ThrowsAsync<IOException>(() => ExportDirectAsync(session));
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(previous.SingleHtmlPath));
+        Assert.Equal(previous.SingleHtmlPath, Assert.Single(Directory.GetFiles(previous.ExportFolder)));
+    }
+
+    [Fact]
     public async Task SingleHtml_EmbedsExactImageBytesAndCreatesOnlyOneFile()
     {
         var image = await WriteImageAsync("capture.png", OriginalPng);

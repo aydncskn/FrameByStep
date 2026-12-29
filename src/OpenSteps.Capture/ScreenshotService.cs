@@ -143,13 +143,7 @@ public sealed class ScreenshotService
                     throw new InvalidOperationException("No application window was selected.");
                 }
 
-                var frame = CaptureWindowFrame(x, y, window);
-                if (!requirePointInWindow || frame.Bounds.Contains(x, y))
-                {
-                    return frame;
-                }
-                frame.Dispose();
-                throw new InvalidOperationException("The screen point is outside the application window.");
+                return CaptureWindowFrame(x, y, window, requirePointInWindow);
             }
             catch (Exception ex) when (IsCaptureError(ex))
             {
@@ -173,12 +167,17 @@ public sealed class ScreenshotService
         return SaveFrame(frame, sessionDirectory, fileName, drawHighlight);
     }
 
-    private Frame CaptureWindowFrame(int x, int y, IntPtr window)
+    private Frame CaptureWindowFrame(int x, int y, IntPtr window, bool requirePointInWindow = false)
     {
         var bounds = window == IntPtr.Zero
             ? _windowBoundsService.GetForegroundWindowBounds()
             : _windowBoundsService.GetWindowBounds(window);
-        return new Frame(Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom),
+        var rectangle = Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
+        if (requirePointInWindow && !rectangle.Contains(x, y))
+        {
+            throw new InvalidOperationException("The screen point is outside the application window.");
+        }
+        return new Frame(rectangle,
             x, y, ScreenshotCaptureMode.FullVirtualDesktop, ScreenshotMode.ActiveWindow, ScreenshotMode.ActiveWindow, bounds.Source);
     }
 

@@ -129,7 +129,7 @@ public partial class SessionEditorWindow : Window
 
     private void StepTextChanged(object sender, TextChangedEventArgs e)
     {
-        if (IsLoaded)
+        if (sender is System.Windows.Controls.TextBox { IsLoaded: true })
         {
             ScheduleAutosave();
         }

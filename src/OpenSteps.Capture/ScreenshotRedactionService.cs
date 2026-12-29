@@ -196,49 +196,45 @@ public sealed class ScreenshotRedactionService
             return;
         }
 
-        const int blockSize = 18;
-        for (var y = rectangle.Top; y < rectangle.Bottom; y += blockSize)
+        var data = bitmap.LockBits(rectangle, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+        try
         {
-            for (var x = rectangle.Left; x < rectangle.Right; x += blockSize)
+            const int blockSize = 18;
+            for (var y = 0; y < data.Height; y += blockSize)
             {
-                FillPixelBlock(bitmap, x, y, Math.Min(rectangle.Right, x + blockSize), Math.Min(rectangle.Bottom, y + blockSize));
+                for (var x = 0; x < data.Width; x += blockSize)
+                {
+                    FillPixelBlock(data, x, y, Math.Min(blockSize, data.Width - x), Math.Min(blockSize, data.Height - y));
+                }
             }
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
         }
     }
 
-    private static void FillPixelBlock(Bitmap bitmap, int left, int top, int right, int bottom)
+    private static unsafe void FillPixelBlock(BitmapData data, int x, int y, int width, int height)
     {
-        long red = 0;
-        long green = 0;
-        long blue = 0;
-        long alpha = 0;
-        var count = 0;
-
-        for (var y = top; y < bottom; y++)
+        var start = (byte*)data.Scan0 + y * data.Stride + x * sizeof(uint);
+        uint red = 0, green = 0, blue = 0, alpha = 0;
+        for (var row = 0; row < height; row++)
         {
-            for (var x = left; x < right; x++)
+            var pixels = new ReadOnlySpan<uint>(start + row * data.Stride, width);
+            foreach (var pixel in pixels)
             {
-                var pixel = bitmap.GetPixel(x, y);
-                red += pixel.R;
-                green += pixel.G;
-                blue += pixel.B;
-                alpha += pixel.A;
-                count++;
+                blue += pixel & 255;
+                green += (pixel >> 8) & 255;
+                red += (pixel >> 16) & 255;
+                alpha += pixel >> 24;
             }
         }
 
-        if (count == 0)
+        var count = (uint)(width * height);
+        var average = (alpha / count << 24) | (red / count << 16) | (green / count << 8) | (blue / count);
+        for (var row = 0; row < height; row++)
         {
-            return;
-        }
-
-        var average = Color.FromArgb((int)(alpha / count), (int)(red / count), (int)(green / count), (int)(blue / count));
-        for (var y = top; y < bottom; y++)
-        {
-            for (var x = left; x < right; x++)
-            {
-                bitmap.SetPixel(x, y, average);
-            }
+            new Span<uint>(start + row * data.Stride, width).Fill(average);
         }
     }
 }

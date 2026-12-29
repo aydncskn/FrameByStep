@@ -49,6 +49,32 @@ public sealed class ScreenshotRedactionServiceTests
     }
 
     [Fact]
+    public void Pixelate_AveragesPartialBlocksAndLeavesSurroundingPixelsUntouched()
+    {
+        var temp = CreateTempDirectory();
+        var original = Path.Combine(temp, "original.png");
+        var output = Path.Combine(temp, "redacted.png");
+        using (var source = new Bitmap(25, 24))
+        {
+            for (var y = 0; y < source.Height; y++)
+            {
+                for (var x = 0; x < source.Width; x++)
+                {
+                    source.SetPixel(x, y, Color.FromArgb(x * 2, y * 2, x + y));
+                }
+            }
+            source.Save(original, ImageFormat.Png);
+        }
+
+        new ScreenshotRedactionService().ApplyRedactions(original, output, [new RedactionRegion(2, 3, 21, 20, RedactionMode.Pixelate)]);
+
+        using var result = new Bitmap(output);
+        Assert.Equal(Color.FromArgb(21, 23, 22).ToArgb(), result.GetPixel(2, 3).ToArgb());
+        Assert.Equal(Color.FromArgb(42, 43, 42).ToArgb(), result.GetPixel(22, 22).ToArgb());
+        Assert.Equal(Color.FromArgb(46, 44, 45).ToArgb(), result.GetPixel(23, 22).ToArgb());
+    }
+
+    [Fact]
     public void ApplyRedactions_PixelateChangesPixelsInsideSelectedRectangle()
     {
         var temp = CreateTempDirectory();

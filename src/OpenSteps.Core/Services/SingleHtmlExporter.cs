@@ -1,3 +1,5 @@
+using System.Buffers.Text;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -31,47 +33,12 @@ public sealed class SingleHtmlExporter
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var steps = new List<ExportStep>();
+        var steps = session.Steps.OrderBy(step => step.ActionType == StepActionType.RecordingResult).ToArray();
         var warnings = new List<string>();
-        foreach (var step in session.Steps.OrderBy(step => step.ActionType == StepActionType.RecordingResult))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var number = steps.Count + 1;
-            var title = string.IsNullOrWhiteSpace(step.DisplayTitle) ? viewerText.Format("StepNumber", number) : step.DisplayTitle;
-            var description = string.IsNullOrWhiteSpace(step.UserDescription)
-                ? title
-                : $"{title}\n{step.UserDescription}";
-            string? imageSource = null;
-            var screenshotPath = step.EffectiveScreenshotPath;
-            if (!string.IsNullOrWhiteSpace(screenshotPath))
-            {
-                if (File.Exists(screenshotPath))
-                {
-                    var bytes = await File.ReadAllBytesAsync(screenshotPath, cancellationToken);
-                    imageSource = $"data:image/png;base64,{Convert.ToBase64String(bytes)}";
-                }
-                else
-                {
-                    warnings.Add(warningText.Format("HtmlMissingScreenshot", number));
-                }
-            }
-
-            ClickPosition? click = null;
-            if (imageSource is not null && step.AnimateClick
-                && step.ScreenshotWidth is > 0 and var width && step.ScreenshotHeight is > 0 and var height
-                && step.LocalClickX is >= 0 and var x && x < width
-                && step.LocalClickY is >= 0 and var y && y < height)
-            {
-                click = new ClickPosition((double)x / width, (double)y / height);
-            }
-            steps.Add(new ExportStep(number, description, imageSource, click));
-        }
-
         using var stream = typeof(SingleHtmlExporter).Assembly.GetManifestResourceStream("OpenSteps.SingleHtmlViewer.html")!;
         using var reader = new StreamReader(stream);
         var template = await reader.ReadToEndAsync(cancellationToken);
         var sessionTitle = string.IsNullOrWhiteSpace(session.Title) ? warningText.Get("GuideTitleFallback") : session.Title.Trim();
-        var json = JsonSerializer.Serialize(steps, JsonOptions);
         var viewerLabels = new
         {
             stepNumber = viewerText.Get("StepNumber"),
@@ -84,17 +51,34 @@ public sealed class SingleHtmlExporter
         };
 
         // Replace in one pass so placeholder-like user text remains literal.
-        var html = Regex.Replace(template, @"\{\{(TITLE|LANG|STEP_DATA|VIEWER_LABELS|Html\w+|Close)\}\}", match => match.Groups[1].Value switch
+        string Render(string part) => Regex.Replace(part, @"\{\{(TITLE|LANG|VIEWER_LABELS|Html\w+|Close)\}\}", match => match.Groups[1].Value switch
         {
             "TITLE" => HtmlEncoder.Default.Encode(sessionTitle),
             "LANG" => viewerText.Culture.TwoLetterISOLanguageName,
-            "STEP_DATA" => json,
             "VIEWER_LABELS" => JsonSerializer.Serialize(viewerLabels, JsonOptions),
-            "HtmlSteps" => ViewerTextEncoder.Encode(viewerText.Format("HtmlSteps", steps.Count)),
+            "HtmlSteps" => ViewerTextEncoder.Encode(viewerText.Format("HtmlSteps", steps.Length)),
             var key => ViewerTextEncoder.Encode(viewerText.Get(key))
         });
         var fullPath = Path.GetFullPath(outputFilePath);
-        await File.WriteAllTextAsync(fullPath, html, cancellationToken);
+        var parts = template.Split("{{STEP_DATA}}");
+        var temporary = Path.Combine(Path.GetDirectoryName(fullPath)!, Path.GetRandomFileName());
+        var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, useAsync: true);
+        try
+        {
+            await using (output)
+            {
+                await output.WriteAsync(Encoding.UTF8.GetBytes(Render(parts[0])), cancellationToken).ConfigureAwait(false);
+                await WriteStepsAsync(output, steps, viewerText, warningText, warnings, cancellationToken).ConfigureAwait(false);
+                await output.WriteAsync(Encoding.UTF8.GetBytes(Render(parts[1])), cancellationToken).ConfigureAwait(false);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporary, fullPath, overwrite: true);
+        }
+        catch
+        {
+            File.Delete(temporary);
+            throw;
+        }
 
         return new ExportResult
         {
@@ -105,7 +89,67 @@ public sealed class SingleHtmlExporter
         };
     }
 
-    private sealed record ExportStep(int Number, string Description, string? Src, ClickPosition? Click);
+    private static async Task WriteStepsAsync(Stream output, RecordedStep[] steps, LocalizedText viewerText,
+        LocalizedText warningText, List<string> warnings, CancellationToken cancellationToken)
+    {
+        const int chunkSize = 48 * 1024;
+        var buffer = new byte[Base64.GetMaxEncodedToUtf8Length(chunkSize)];
+        await using var writer = new Utf8JsonWriter(output);
+        writer.WriteStartArray();
+        var number = 0;
+        foreach (var step in steps)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            number++;
+            var title = string.IsNullOrWhiteSpace(step.DisplayTitle) ? viewerText.Format("StepNumber", number) : step.DisplayTitle;
+            var description = string.IsNullOrWhiteSpace(step.UserDescription)
+                ? title
+                : $"{title}\n{step.UserDescription}";
+            writer.WriteStartObject();
+            writer.WriteNumber("number", number);
+            writer.WriteString("description", description);
+            writer.WritePropertyName("src");
+            var screenshotPath = step.EffectiveScreenshotPath;
+            var hasImage = File.Exists(screenshotPath);
+            if (hasImage)
+            {
+                await using var image = new FileStream(screenshotPath!, FileMode.Open, FileAccess.Read, FileShare.Read, 1, useAsync: true);
+                writer.WriteStringValueSegment("data:image/png;base64,"u8, false);
+                // Full chunks must be multiples of three so only the final chunk has padding.
+                int read;
+                var chunk = buffer.AsMemory(0, chunkSize);
+                while ((read = await image.ReadAtLeastAsync(chunk, chunkSize, false, cancellationToken).ConfigureAwait(false)) > 0)
+                {
+                    Base64.EncodeToUtf8InPlace(buffer, read, out var written);
+                    writer.WriteStringValueSegment(buffer.AsSpan(0, written), false);
+                    await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+                }
+                writer.WriteStringValueSegment(""u8, true);
+            }
+            else
+            {
+                writer.WriteNullValue();
+                if (!string.IsNullOrWhiteSpace(screenshotPath))
+                {
+                    warnings.Add(warningText.Format("HtmlMissingScreenshot", number));
+                }
+            }
+
+            ClickPosition? click = null;
+            if (hasImage && step.AnimateClick
+                && step.ScreenshotWidth is > 0 and var width && step.ScreenshotHeight is > 0 and var height
+                && step.LocalClickX is >= 0 and var x && x < width
+                && step.LocalClickY is >= 0 and var y && y < height)
+            {
+                click = new ClickPosition((double)x / width, (double)y / height);
+            }
+            writer.WritePropertyName("click");
+            JsonSerializer.Serialize(writer, click, JsonOptions);
+            writer.WriteEndObject();
+        }
+        writer.WriteEndArray();
+        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     private sealed record ClickPosition(double X, double Y);
 }

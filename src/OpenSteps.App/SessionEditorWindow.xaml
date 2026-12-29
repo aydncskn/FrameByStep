@@ -101,7 +101,6 @@
         </Border>
 
         <!--  ─────────── Step list ─────────────────────────────────── -->
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0">
             <Grid>
                 <!--  Empty state (visible when there are no steps; controlled in code-behind via RefreshSteps)  -->
                 <StackPanel x:Name="EmptyState"
@@ -131,7 +130,22 @@
 
                 <ItemsControl x:Name="StepsList"
                               ItemsSource="{Binding Steps}"
-                              Padding="28,24,28,32">
+                              Padding="28,24,28,32"
+                              VirtualizingPanel.IsVirtualizing="True"
+                              VirtualizingPanel.ScrollUnit="Pixel">
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto"
+                                          Padding="{TemplateBinding Padding}">
+                                <ItemsPresenter />
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Grid Margin="0,0,0,16">
@@ -344,6 +358,5 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Grid>
-        </ScrollViewer>
     </DockPanel>
 </Window>
